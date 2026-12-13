@@ -36,7 +36,7 @@ export function AuthPage() {
     setInfo('')
 
     if (mode === 'confirm') {
-      if (!/^\d{6,10}$/.test(code.trim())) return setError('Введите код из письма (только цифры)')
+      if (!/^\d+$/.test(code.trim())) return setError('Введите код из письма (только цифры)')
       setBusy(true)
       try {
         const err = await verifyEmailCode(email, code)
@@ -143,7 +143,6 @@ export function AuthPage() {
               autoComplete="one-time-code"
               placeholder="Код из письма"
               value={code}
-              maxLength={10}
               autoFocus
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               style={{ textAlign: 'center', letterSpacing: '0.3em', fontSize: 20 }}
