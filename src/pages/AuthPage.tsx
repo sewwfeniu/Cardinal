@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 
-const USERNAME_RE = /^[a-z][a-z0-9_]{4,31}$/
 const RESEND_SECONDS = 60
 
 export function AuthPage() {
@@ -9,8 +8,7 @@ export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register' | 'confirm'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [username, setUsername] = useState('')
-  const [displayName, setDisplayName] = useState('')
+  const [password2, setPassword2] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -36,7 +34,7 @@ export function AuthPage() {
     setInfo('')
 
     if (mode === 'confirm') {
-      if (!/^\d+$/.test(code.trim())) return setError('Введите код из письма (только цифры)')
+      if (!/^\d{6,10}$/.test(code.trim())) return setError('Введите код из письма (только цифры)')
       setBusy(true)
       try {
         const err = await verifyEmailCode(email, code)
@@ -49,6 +47,7 @@ export function AuthPage() {
 
     if (!email.includes('@')) return setError('Введите корректный email')
     if (password.length < 8) return setError('Пароль — минимум 8 символов')
+    if (mode === 'register' && password !== password2) return setError('Пароли не совпадают')
 
     setBusy(true)
     try {
@@ -62,12 +61,7 @@ export function AuthPage() {
           }
         }
       } else {
-        const uname = username.trim().toLowerCase()
-        if (!USERNAME_RE.test(uname)) {
-          setError('Юзернейм: 5–32 символа, латиница, цифры и «_», начинается с буквы')
-          return
-        }
-        const res = await signUp({ email, password, username: uname, displayName })
+        const res = await signUp(email, password)
         if (res.error) setError(res.error)
         else if (res.needsConfirm) {
           setMode('confirm')
@@ -98,7 +92,9 @@ export function AuthPage() {
       <form className="glass auth-card" onSubmit={onSubmit} noValidate>
         <div className="auth-logo">C</div>
         <h1 className="auth-title">Cardinal</h1>
-        <p className="auth-sub">Быстрый и безопасный мессенджер</p>
+        <p className="auth-sub">
+          {mode === 'register' ? 'Сначала почта и пароль. Имя и @юзернейм выберете на следующих шагах' : 'Быстрый и безопасный мессенджер'}
+        </p>
 
         {mode !== 'confirm' && (
           <div className="seg glass">
@@ -111,43 +107,18 @@ export function AuthPage() {
           </div>
         )}
 
-        {mode === 'register' && (
-          <>
-            <input
-              className="field"
-              placeholder="Имя"
-              value={displayName}
-              maxLength={64}
-              autoComplete="name"
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
-            <input
-              className="field"
-              placeholder="Юзернейм (например, ivan_2026)"
-              value={username}
-              maxLength={32}
-              autoCapitalize="none"
-              autoCorrect="off"
-              autoComplete="username"
-              onChange={(e) => setUsername(e.target.value)}
-            />
-            <p className="hint">По юзернейму вас смогут найти. Позже изменить нельзя.</p>
-          </>
-        )}
-
         {mode === 'confirm' ? (
-          <>
-            <input
-              className="field"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="Код из письма"
-              value={code}
-              autoFocus
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              style={{ textAlign: 'center', letterSpacing: '0.3em', fontSize: 20 }}
-            />
-          </>
+          <input
+            className="field"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Код из письма"
+            value={code}
+            maxLength={10}
+            autoFocus
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            style={{ textAlign: 'center', letterSpacing: '0.3em', fontSize: 20 }}
+          />
         ) : (
           <>
             <input
@@ -166,14 +137,28 @@ export function AuthPage() {
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               onChange={(e) => setPassword(e.target.value)}
             />
+            {mode === 'register' && (
+              <>
+                <input
+                  className="field"
+                  type="password"
+                  placeholder="Повторите пароль"
+                  value={password2}
+                  autoComplete="new-password"
+                  onChange={(e) => setPassword2(e.target.value)}
+                />
+                <PasswordStrength password={password} />
+                {password2.length > 0 && password !== password2 && <p className="msg-error">Пароли не совпадают</p>}
+              </>
+            )}
           </>
         )}
 
         {error && <p className="msg-error">{error}</p>}
         {info && <p className="msg-ok">{info}</p>}
 
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? 'Подождите…' : mode === 'login' ? 'Войти' : mode === 'register' ? 'Создать аккаунт' : 'Подтвердить'}
+        <button className="btn btn-primary" type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? 'Подождите…' : mode === 'login' ? 'Войти' : mode === 'register' ? 'Продолжить' : 'Подтвердить'}
         </button>
 
         {mode === 'confirm' && (
@@ -187,6 +172,29 @@ export function AuthPage() {
           </>
         )}
       </form>
+    </div>
+  )
+}
+
+/** Индикатор надёжности пароля: длина и разнообразие символов (подсказка, не замена проверке на сервере) */
+function PasswordStrength({ password }: { password: string }) {
+  if (!password) return null
+  let score = 0
+  if (password.length >= 8) score++
+  if (password.length >= 12) score++
+  if (/[a-zа-я]/.test(password) && /[A-ZА-Я]/.test(password)) score++
+  if (/\d/.test(password)) score++
+  if (/[^\p{L}\d]/u.test(password)) score++
+  const level = password.length < 8 ? 0 : Math.min(3, Math.max(1, score - 1))
+  const labels = ['Слишком короткий', 'Слабый', 'Средний', 'Надёжный']
+  return (
+    <div className={`pw-strength lvl${level}`} aria-live="polite">
+      <div className="pw-bars">
+        {[1, 2, 3].map((i) => (
+          <span key={i} className={level >= i ? 'on' : ''} />
+        ))}
+      </div>
+      <span>{labels[level]}</span>
     </div>
   )
 }

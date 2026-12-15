@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 250" width="212" height="250">
+<defs><radialGradient id="g" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#a9c4ff"/><stop offset="1" stop-color="#a9c4ff"/></radialGradient></defs>
+<ellipse cx="106" cy="118" rx="94" ry="90" fill="url(#g)" stroke="#2b2f3a" stroke-opacity=".18" stroke-width="3"/>
+<circle cx="82" cy="94" r="8" fill="#2b2f3a"/><circle cx="130" cy="94" r="8" fill="#2b2f3a"/><path d="M68 76l22 6M144 76l-22 6" stroke="#2b2f3a" stroke-width="5" stroke-linecap="round"/>
+<path d="M82 142q24-22 48 0" stroke="#2b2f3a" stroke-width="7" fill="none" stroke-linecap="round"/>
+<rect x="22" y="206" width="168" height="38" rx="19" fill="#fff" stroke="#2b2f3a" stroke-opacity=".15" stroke-width="2"/>
+<text x="106" y="233" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="700" fill="#2b2f3a">Грустно</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 250" width="212" height="250">
+<defs><radialGradient id="g" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#8fd3ff"/><stop offset="1" stop-color="#8fd3ff"/></radialGradient></defs>
+<ellipse cx="106" cy="118" rx="94" ry="90" fill="url(#g)" stroke="#2b2f3a" stroke-opacity=".18" stroke-width="3"/>
+<rect x="62" y="82" width="38" height="22" rx="9" fill="#2b2f3a"/><rect x="112" y="82" width="38" height="22" rx="9" fill="#2b2f3a"/><path d="M100 90h12" stroke="#2b2f3a" stroke-width="5"/>
+<path d="M80 124q26 22 52 0" stroke="#2b2f3a" stroke-width="7" fill="none" stroke-linecap="round"/>
+<rect x="22" y="206" width="168" height="38" rx="19" fill="#fff" stroke="#2b2f3a" stroke-opacity=".15" stroke-width="2"/>
+<text x="106" y="233" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="700" fill="#2b2f3a">Круто</text>
+</svg>

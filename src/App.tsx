@@ -1,10 +1,14 @@
 import { useAuth } from './auth/AuthContext'
 import { configured } from './lib/supabase'
+import { useStatus } from './lib/status'
 import { AuthPage } from './pages/AuthPage'
-import { MessengerPage } from './pages/MessengerPage'
+import { BanScreen } from './pages/BanScreen'
+import { Onboarding } from './pages/Onboarding'
+import { Shell } from './pages/Shell'
 
 export function App() {
-  const { session, loading } = useAuth()
+  const { session, profile, loading } = useAuth()
+  const status = useStatus()
 
   if (!configured) {
     return (
@@ -21,5 +25,11 @@ export function App() {
   }
 
   if (loading) return <div className="center-screen">Загрузка…</div>
-  return session ? <MessengerPage /> : <AuthPage />
+  if (!session) return <AuthPage />
+  if (!profile || !status.loaded) return <div className="center-screen">Загрузка…</div>
+
+  // блокировка важнее всего: заблокированный видит только экран бана
+  if (status.ban) return <BanScreen ban={status.ban} />
+  if (!profile.onboarded) return <Onboarding />
+  return <Shell />
 }

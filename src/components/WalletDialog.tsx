@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { errText } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import type { StarPackage, Wallet, WalletTx } from '../lib/types'
+import { Overlay } from './Overlay'
 
 interface Props {
   userId: string
@@ -13,6 +15,12 @@ const KIND_LABEL: Record<WalletTx['kind'], string> = {
   exchange_stars_to_crest: 'Обмен звёзд на crest',
   exchange_crest_to_stars: 'Обмен crest на звёзды',
   admin_adjust: 'Корректировка',
+  gift_send: 'Подарок отправлен',
+  gift_upgrade: 'Улучшение подарка',
+  gift_convert: 'Обмен подарка на звёзды',
+  market_buy: 'Покупка на маркете',
+  market_sale: 'Продажа на маркете',
+  number_buy: 'Покупка номера',
 }
 
 function fmt(n: number, max = 6): string {
@@ -20,10 +28,8 @@ function fmt(n: number, max = 6): string {
 }
 
 function humanizeRpcError(message: string): string {
-  if (message.includes('insufficient_funds')) return 'Недостаточно средств'
-  if (message.includes('invalid_amount')) return 'Некорректная сумма. Минимум — 1 звезда (0,001 crest).'
-  if (/failed to fetch|network/i.test(message)) return 'Нет соединения с сервером'
-  return 'Операция не выполнена. Попробуйте ещё раз.'
+  if (message.includes('invalid_amount')) return 'Некорректная сумма. Минимум — 1 звезда (0,001 crest), после комиссии должна остаться хотя бы 1 звезда.'
+  return errText({ message }, 'Операция не выполнена. Попробуйте ещё раз.')
 }
 
 async function invoiceErrorText(error: unknown): Promise<string> {
@@ -52,6 +58,7 @@ export function WalletDialog({ userId, onClose }: Props) {
   const [mode, setMode] = useState<'toCrest' | 'toStars'>('toCrest')
   const [amount, setAmount] = useState('')
   const [exchanging, setExchanging] = useState(false)
+  const [quote, setQuote] = useState<{ fee_percent: number; fee: number; net: number } | null>(null)
 
   const reload = useCallback(async () => {
     const [w, p, t] = await Promise.all([
@@ -109,11 +116,30 @@ export function WalletDialog({ userId, onClose }: Props) {
 
   const parsed = Number(amount.replace(',', '.'))
   const valid = amount.trim() !== '' && Number.isFinite(parsed) && parsed > 0
+
+  useEffect(() => {
+    setQuote(null)
+    if (mode !== 'toStars' || !valid) return
+    let cancelled = false
+    const t = setTimeout(() => {
+      void supabase.rpc('crest_to_stars_quote', { _crest: parsed }).then(({ data }) => {
+        if (cancelled) return
+        const row = (Array.isArray(data) ? data[0] : data) as { fee_percent: number; fee: number; net: number } | undefined
+        setQuote(row ?? null)
+      })
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [mode, valid, parsed])
   const preview = !valid
     ? null
     : mode === 'toCrest'
       ? `${fmt(parsed)} звёзд → ${fmt(parsed / 1000)} crest`
-      : `${fmt(parsed)} crest → ${fmt(parsed * 1000)} звёзд`
+      : quote
+        ? `${fmt(parsed)} crest = ${fmt(parsed * 1000, 0)} звёзд − комиссия ${fmt(Number(quote.fee_percent), 2)}% (${fmt(Number(quote.fee), 0)}) = вы получите ${fmt(Number(quote.net), 0)} звёзд`
+        : `${fmt(parsed)} crest → …`
 
   async function exchange() {
     if (!valid || exchanging) return
@@ -143,7 +169,7 @@ export function WalletDialog({ userId, onClose }: Props) {
   }
 
   return (
-    <div className="overlay" onClick={onClose}>
+    <Overlay onClose={onClose}>
       <div className="glass-strong modal wallet" style={{ borderRadius: 'var(--radius-l)' }} onClick={(e) => e.stopPropagation()}>
         <h2>Кошелёк</h2>
 
@@ -161,7 +187,7 @@ export function WalletDialog({ userId, onClose }: Props) {
                 <div className="balance-value">{fmt(wallet?.crest ?? 0, 3)}</div>
               </div>
             </div>
-            <p className="hint" style={{ margin: 0 }}>1 crest = 1000 звёзд. Crest существует только внутри Cardinal.</p>
+            <p className="hint" style={{ margin: 0 }}>1 crest = 1000 звёзд. Crest существует только внутри Cardinal. Обмен звёзд на crest без комиссии, обратно — комиссия от 4% до 15% в зависимости от суммы.</p>
 
             <h3 className="section-title">Купить звёзды</h3>
             <div className="pkg-grid">
@@ -203,6 +229,9 @@ export function WalletDialog({ userId, onClose }: Props) {
                     <div key={t.id} className="tx-row">
                       <div>
                         <div>{KIND_LABEL[t.kind]}</div>
+                        {t.ref && (t.kind === 'exchange_crest_to_stars' || t.kind === 'admin_adjust') && (
+                          <div className="muted" style={{ fontSize: 12 }}>{t.ref}</div>
+                        )}
                         <div className="muted" style={{ fontSize: 12 }}>
                           {new Date(t.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                         </div>
@@ -228,6 +257,6 @@ export function WalletDialog({ userId, onClose }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   )
 }

@@ -4,7 +4,7 @@
 // сервер не создаст дубль (уникальный индекс sender_id + client_id).
 
 import { supabase } from './supabase'
-import type { Message } from './types'
+import type { Attachment, Message, MessageKind } from './types'
 
 export type OutboxStatus = 'queued' | 'sending' | 'failed'
 
@@ -13,6 +13,8 @@ export interface OutboxItem {
   chat_id: string
   sender_id: string
   body: string
+  kind?: MessageKind
+  attachment?: Attachment | null
   created_at: string
   status: OutboxStatus
   error?: string
@@ -51,7 +53,9 @@ function isNetworkError(status: number, message: string | undefined): boolean {
 }
 
 function humanizeError(message: string): string {
-  if (message.includes('row-level security') || message.includes('permission')) return 'Нет доступа к этому чату'
+  if (message.includes('row-level security') || message.includes('permission')) {
+    return 'Отправка запрещена: вы ограничены или один из вас заблокировал другого'
+  }
   return 'Не удалось отправить сообщение'
 }
 
@@ -104,13 +108,15 @@ export function onDelivered(listener: (m: Message) => void): () => void {
   return () => deliveredListeners.delete(listener)
 }
 
-export function enqueueMessage(chatId: string, body: string): OutboxItem | null {
+export function enqueueMessage(chatId: string, body: string, extra?: { kind: MessageKind; attachment: Attachment }): OutboxItem | null {
   if (!userId) return null
   const item: OutboxItem = {
     client_id: crypto.randomUUID(),
     chat_id: chatId,
     sender_id: userId,
     body,
+    kind: extra?.kind ?? 'text',
+    attachment: extra?.attachment ?? null,
     created_at: new Date().toISOString(),
     status: 'queued',
   }
@@ -167,6 +173,8 @@ export async function flushOutbox(): Promise<void> {
           chat_id: next.chat_id,
           sender_id: next.sender_id,
           body: next.body,
+          kind: next.kind ?? 'text',
+          attachment: next.attachment ?? null,
         })
         .select()
         .single()

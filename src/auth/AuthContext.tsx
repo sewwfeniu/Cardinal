@@ -5,22 +5,16 @@ import { getDeviceId, getDeviceLabel } from '../lib/device'
 import { initOutbox, resetOutbox } from '../lib/outbox'
 import type { Profile } from '../lib/types'
 
-interface SignUpInput {
-  email: string
-  password: string
-  username: string
-  displayName: string
-}
-
 interface AuthState {
   session: Session | null
   profile: Profile | null
   loading: boolean
   signIn: (email: string, password: string) => Promise<string | null>
-  signUp: (input: SignUpInput) => Promise<{ error: string | null; needsConfirm: boolean }>
+  signUp: (email: string, password: string) => Promise<{ error: string | null; needsConfirm: boolean }>
   verifyEmailCode: (email: string, code: string) => Promise<string | null>
   resendEmailCode: (email: string) => Promise<string | null>
   signOut: () => Promise<void>
+  refreshProfile: () => Promise<void>
   updateProfile: (patch: Partial<Pick<Profile, 'display_name' | 'bio' | 'avatar_url'>>) => Promise<string | null>
 }
 
@@ -32,14 +26,12 @@ function humanizeAuthError(message: string): string {
   if (m.includes('email not confirmed')) return 'Подтвердите email: мы отправили вам письмо с кодом'
   if (m.includes('already registered') || m.includes('already been registered')) return 'Этот email уже зарегистрирован'
   if (m.includes('password should be at least')) return 'Пароль слишком короткий (минимум 8 символов)'
-  if (m.includes('token has expired') || m.includes('otp_expired') || m.includes('invalid')) {
-    if (m.includes('email') && !m.includes('token')) return 'Некорректный email'
-    return 'Неверный или просроченный код'
-  }
+  if (m.includes('token has expired') || m.includes('otp_expired')) return 'Код просрочен. Запросите новый'
+  if (m.includes('invalid') && m.includes('token')) return 'Неверный код'
   if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) {
     return 'Слишком много попыток. Подождите немного'
   }
-  if (m.includes('unable to validate email')) return 'Некорректный email'
+  if (m.includes('invalid email') || m.includes('unable to validate email')) return 'Некорректный email'
   if (m.includes('failed to fetch') || m.includes('network')) return 'Нет соединения с сервером'
   return 'Что-то пошло не так. Попробуйте ещё раз'
 }
@@ -63,6 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id ?? null
 
+  const refreshProfile = useCallback(async () => {
+    if (!userId) return
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single()
+    if (data) setProfile(data as Profile)
+  }, [userId])
+
   // профиль, очередь отправки и учёт устройства — на каждого вошедшего пользователя
   useEffect(() => {
     if (!userId) {
@@ -70,38 +68,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetOutbox()
       return
     }
-    let cancelled = false
-    void supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled && data) setProfile(data as Profile)
-      })
+    void refreshProfile()
     initOutbox(userId)
     void supabase.rpc('register_login', { _device_id: getDeviceId(), _label: getDeviceLabel() })
-    return () => {
-      cancelled = true
-    }
-  }, [userId])
+  }, [userId, refreshProfile])
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     return error ? humanizeAuthError(error.message) : null
   }, [])
 
-  const signUp = useCallback(async (input: SignUpInput) => {
-    const username = input.username.trim().toLowerCase()
-    const { data: free, error: checkError } = await supabase.rpc('username_available', { _u: username })
-    if (checkError) return { error: humanizeAuthError(checkError.message), needsConfirm: false }
-    if (!free) return { error: 'Этот юзернейм занят или недоступен', needsConfirm: false }
-
-    const { data, error } = await supabase.auth.signUp({
-      email: input.email.trim(),
-      password: input.password,
-      options: { data: { username, display_name: input.displayName.trim() || username } },
-    })
+  const signUp = useCallback(async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
     if (error) return { error: humanizeAuthError(error.message), needsConfirm: false }
     return { error: null, needsConfirm: !data.session }
   }, [])
@@ -132,8 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AuthState>(
-    () => ({ session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, updateProfile }),
-    [session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, updateProfile],
+    () => ({ session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile }),
+    [session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

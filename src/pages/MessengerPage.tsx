@@ -7,13 +7,20 @@ import { useOnline } from '../lib/useOnline'
 import type { ChatSummary } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { ChatWindow } from '../components/ChatWindow'
+import { KindIcon } from '../components/KindIcon'
 import { ConnectionBanner, type RealtimeState } from '../components/ConnectionBanner'
 import { NewChatDialog } from '../components/NewChatDialog'
-import { ProfileDialog } from '../components/ProfileDialog'
 import { VerifiedBadge } from '../components/VerifiedBadge'
-import { WalletDialog } from '../components/WalletDialog'
+import { Icon } from '../components/Icon'
 
-export function MessengerPage() {
+interface Props {
+  onChatOpenChange?: (open: boolean) => void
+  onUnreadChange?: (total: number) => void
+  requestedChat?: string | null
+  onRequestedHandled?: () => void
+}
+
+export function MessengerPage({ onChatOpenChange, onUnreadChange, requestedChat, onRequestedHandled }: Props) {
   const { profile } = useAuth()
   const online = useOnline()
   const outbox = useSyncExternalStore(subscribeOutbox, getOutbox)
@@ -25,8 +32,6 @@ export function MessengerPage() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
   const [showNew, setShowNew] = useState(false)
-  const [showProfile, setShowProfile] = useState(false)
-  const [showWallet, setShowWallet] = useState(false)
   const [realtime, setRealtime] = useState<RealtimeState>('connecting')
   const [syncTick, setSyncTick] = useState(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -53,6 +58,8 @@ export function MessengerPage() {
     const channel = supabase
       .channel('inbox')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members' }, scheduleReload)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chats' }, scheduleReload)
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setRealtime('online')
@@ -93,15 +100,34 @@ export function MessengerPage() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [loadChats])
 
+  const totalUnread = useMemo(() => chats.reduce((n, c) => n + Number(c.unread), 0), [chats])
+  useEffect(() => {
+    onUnreadChange?.(totalUnread)
+  }, [totalUnread, onUnreadChange])
+
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase()
     if (!q) return chats
     return chats.filter(
-      (c) => c.peer_display_name.toLowerCase().includes(q) || c.peer_username.toLowerCase().includes(q),
+      (c) => c.peer_display_name.toLowerCase().includes(q) || (c.peer_username ?? '').toLowerCase().includes(q),
     )
   }, [chats, filter])
 
   const active = chats.find((c) => c.chat_id === activeId) ?? null
+  const hasActive = active !== null
+  useEffect(() => {
+    onChatOpenChange?.(hasActive)
+  }, [hasActive, onChatOpenChange])
+
+  useEffect(() => {
+    if (!requestedChat) return
+    void (async () => {
+      await loadChats()
+      setActiveId(requestedChat)
+      onRequestedHandled?.()
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedChat])
 
   async function onOpened(chatId: string) {
     setShowNew(false)
@@ -115,15 +141,9 @@ export function MessengerPage() {
     <div className={`app${active ? ' has-chat' : ''}`}>
       <aside className="glass sidebar">
         <div className="sidebar-head">
-          <button className="btn btn-icon btn-ghost" onClick={() => setShowProfile(true)} aria-label="Профиль" style={{ padding: 0 }}>
-            <Avatar name={profile.display_name} seed={profile.id} url={profile.avatar_url} small />
-          </button>
           <h1>Чаты</h1>
-          <button className="btn btn-icon" onClick={() => setShowWallet(true)} aria-label="Кошелёк" title="Кошелёк">
-            ★
-          </button>
           <button className="btn btn-icon" onClick={() => setShowNew(true)} aria-label="Новый чат" title="Новый чат">
-            +
+            <Icon name="plus" />
           </button>
         </div>
         <ConnectionBanner online={online} realtime={realtime} queued={queued} />
@@ -145,23 +165,34 @@ export function MessengerPage() {
               Пока нет чатов. Нажмите «+», чтобы найти человека по юзернейму.
             </p>
           )}
-          {visible.map((c) => (
+          {visible.map((c, idx) => (
             <div
               key={c.chat_id}
+              style={{ ['--i' as string]: Math.min(idx, 12) }}
               className={`chat-item${c.chat_id === activeId ? ' active' : ''}`}
               onClick={() => setActiveId(c.chat_id)}
             >
-              <Avatar name={c.peer_display_name} seed={c.peer_id} url={c.peer_avatar_url} system={c.peer_is_system} />
+              <Avatar name={c.peer_display_name} seed={c.peer_id ?? c.chat_id} url={c.peer_avatar_url} system={c.peer_is_system} />
               <div className="chat-meta">
                 <div className="chat-row">
                   <span className="chat-name name-line">
+                    <KindIcon kind={c.kind} />
                     <span className="ellipsis">{c.peer_display_name}</span>
                     {c.peer_is_verified && <VerifiedBadge size={15} />}
                   </span>
                   <span className="chat-time">{formatListTime(c.last_at)}</span>
                 </div>
                 <div className="chat-row">
-                  <span className="chat-last">{c.last_body ?? 'Нет сообщений'}</span>
+                  <span className="chat-last">
+                    {c.last_body ? (
+                      <>
+                        {c.kind === 'group' && c.last_sender && <b>{c.last_sender}: </b>}
+                        {c.last_body}
+                      </>
+                    ) : (
+                      'Нет сообщений'
+                    )}
+                  </span>
                   {c.unread > 0 && c.chat_id !== activeId && <span className="badge">{c.unread > 99 ? '99+' : c.unread}</span>}
                 </div>
               </div>
@@ -186,8 +217,6 @@ export function MessengerPage() {
       )}
 
       {showNew && <NewChatDialog onClose={() => setShowNew(false)} onOpened={(id) => void onOpened(id)} />}
-      {showProfile && <ProfileDialog onClose={() => setShowProfile(false)} />}
-      {showWallet && <WalletDialog userId={profile.id} onClose={() => setShowWallet(false)} />}
     </div>
   )
 }
