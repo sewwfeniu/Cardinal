@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 import { Avatar } from './Avatar'
 import { KindIcon } from './KindIcon'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges, VerifiedBadge } from './VerifiedBadge'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
 
@@ -115,7 +115,7 @@ export function NewChatDialog({ onClose, onOpened }: Props) {
         <div>
           <div style={{ fontWeight: 650 }} className="name-line">
             <span className="ellipsis">{u.display_name}</span>
-            {u.is_verified && <VerifiedBadge size={15} />}
+            <Badges userId={u.id} verified={u.is_verified} size={15} />
           </div>
           <div className="muted">@{u.username}</div>
         </div>

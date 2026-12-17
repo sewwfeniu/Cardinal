@@ -18,6 +18,8 @@ interface RawStatus {
 
 interface StatusState {
   loaded: boolean
+  /** причина, если состояние аккаунта не удалось загрузить */
+  error: string | null
   roles: string[]
   permissions: string[]
   ban: Sanction | null
@@ -37,6 +39,7 @@ export function StatusProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null
   const [raw, setRaw] = useState<RawStatus | null>(null)
   const [tick, setTick] = useState(0)
+  const [error, setError] = useState<string | null>(null)
   // точка отсчёта: время сервера в момент ответа + монотонные часы браузера (performance.now).
   // Перевод часов в телефоне эту схему не ломает.
   const anchor = useRef({ server: Date.now(), perf: performance.now() })
@@ -45,7 +48,11 @@ export function StatusProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.rpc('my_status')
-    if (error || !data) return
+    if (error || !data) {
+      setError(error ? (error.code ? `${error.code}: ${error.message}` : error.message) : 'Пустой ответ сервера')
+      return
+    }
+    setError(null)
     const next = data as RawStatus
     anchor.current = { server: Date.parse(next.server_time), perf: performance.now() }
     setRaw(next)
@@ -100,6 +107,7 @@ export function StatusProvider({ children }: { children: ReactNode }) {
     const roles = raw?.roles ?? []
     return {
       loaded: raw !== null,
+      error,
       roles,
       permissions,
       ban: pick('ban'),
@@ -112,7 +120,7 @@ export function StatusProvider({ children }: { children: ReactNode }) {
     }
     // tick нужен, чтобы пересчитать «активные» после истечения срока
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, serverNow, refresh, tick])
+  }, [raw, serverNow, refresh, tick, error])
 
   return <StatusContext.Provider value={value}>{children}</StatusContext.Provider>
 }

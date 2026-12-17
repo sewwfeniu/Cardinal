@@ -5,7 +5,7 @@ import { useOutsideClose } from '../lib/useOutsideClose'
 import type { ChatSummary, Profile } from '../lib/types'
 import { Avatar } from './Avatar'
 import { KindIcon } from './KindIcon'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges, VerifiedBadge } from './VerifiedBadge'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
 
@@ -207,7 +207,7 @@ export function ChatInfoDialog({ chat, meId, onClose, onChanged, onLeft }: Props
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="name-line">
                       <span className="ellipsis">{m.display_name}</span>
-                      {m.is_verified && <VerifiedBadge size={14} />}
+                      <Badges userId={m.user_id} verified={m.is_verified} size={14} />
                       {ROLE[m.role] && <span className="role-chip">{ROLE[m.role]}</span>}
                       {!isChannel && !m.can_post && <span className="role-chip warn">не пишет</span>}
                     </div>

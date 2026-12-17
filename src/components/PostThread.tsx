@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import { Avatar } from './Avatar'
 import { PostCard } from './PostCard'
 import { ReportDialog } from './ReportDialog'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges } from './VerifiedBadge'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
 
@@ -88,7 +88,7 @@ export function PostThread({ postId, onClose, onRepost, onPostChanged, onPostRem
               <Avatar name={c.author_name} seed={c.author_id} url={c.author_avatar} small />
               <span className="post-names">
                 <b>
-                  {c.author_name} {c.author_verified && <VerifiedBadge size={13} />}
+                  {c.author_name} <Badges userId={c.author_id} verified={c.author_verified} size={13} />
                 </b>
                 <span className="muted">
                   @{c.author_username} · {timeAgo(c.created_at)}

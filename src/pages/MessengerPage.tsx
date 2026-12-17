@@ -10,7 +10,7 @@ import { ChatWindow } from '../components/ChatWindow'
 import { KindIcon } from '../components/KindIcon'
 import { ConnectionBanner, type RealtimeState } from '../components/ConnectionBanner'
 import { NewChatDialog } from '../components/NewChatDialog'
-import { VerifiedBadge } from '../components/VerifiedBadge'
+import { Badges, VerifiedBadge } from '../components/VerifiedBadge'
 import { Icon } from '../components/Icon'
 
 interface Props {
@@ -161,9 +161,12 @@ export function MessengerPage({ onChatOpenChange, onUnreadChange, requestedChat,
             </div>
           )}
           {loaded && !loadFailed && chats.length === 0 && (
-            <p className="muted" style={{ padding: 12 }}>
-              Пока нет чатов. Нажмите «+», чтобы найти человека по юзернейму.
-            </p>
+            <div className="welcome-empty">
+              <div className="welcome-art" aria-hidden="true">💬</div>
+              <h3>Добро пожаловать в Cardinal</h3>
+              <p>Чатов пока нет. Найдите человека по юзернейму, создайте группу или канал.</p>
+              <button className="btn btn-primary" onClick={() => setShowNew(true)}>Начать чат</button>
+            </div>
           )}
           {visible.map((c, idx) => (
             <div
@@ -178,7 +181,7 @@ export function MessengerPage({ onChatOpenChange, onUnreadChange, requestedChat,
                   <span className="chat-name name-line">
                     <KindIcon kind={c.kind} />
                     <span className="ellipsis">{c.peer_display_name}</span>
-                    {c.peer_is_verified && <VerifiedBadge size={15} />}
+                    {c.kind === 'direct' && c.peer_id ? <Badges userId={c.peer_id} verified={c.peer_is_verified} size={15} /> : c.peer_is_verified && <VerifiedBadge size={15} />}
                   </span>
                   <span className="chat-time">{formatListTime(c.last_at)}</span>
                 </div>
@@ -212,7 +215,13 @@ export function MessengerPage({ onChatOpenChange, onUnreadChange, requestedChat,
         />
       ) : (
         <section className="glass chat-pane">
-          <div className="empty">Выберите чат или начните новый</div>
+          <div className="empty">
+            <div className="welcome-empty">
+              <div className="welcome-art" aria-hidden="true">✨</div>
+              <h3>Выберите чат</h3>
+              <p>Или начните новый. На телефоне: свайп влево по сообщению — ответить, свайп от левого края — назад.</p>
+            </div>
+          </div>
         </section>
       )}
 

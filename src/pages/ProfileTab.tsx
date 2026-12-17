@@ -2,19 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { Avatar } from '../components/Avatar'
 import { SettingsDialog } from '../components/SettingsDialog'
-import { VerifiedBadge } from '../components/VerifiedBadge'
+import { Badges } from '../components/VerifiedBadge'
 import { WalletDialog } from '../components/WalletDialog'
 import { GiftShelf } from '../components/GiftShelf'
+import { RatingCard } from '../components/RatingCard'
+import { useBadge } from '../lib/badges'
+import { backdropTint } from '../lib/gifts'
+import { CardFace } from '../components/CardFace'
+import { CrestCardDialog } from '../components/CrestCardDialog'
+import { useCard } from '../lib/card'
 import { ROLE_LABEL } from '../lib/api'
 import { formatJoined } from '../lib/format'
 import { useStatus } from '../lib/status'
 import { useToast } from '../lib/toast'
 import { supabase } from '../lib/supabase'
 import type { Wallet } from '../lib/types'
-
-function fmt(n: number, max = 3): string {
-  return Number(n).toLocaleString('ru-RU', { maximumFractionDigits: max })
-}
 
 export function ProfileTab() {
   const { profile } = useAuth()
@@ -23,10 +25,13 @@ export function ProfileTab() {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showWallet, setShowWallet] = useState(false)
+  const [showCard, setShowCard] = useState(false)
+  const myCard = useCard(profile?.id)
   const [copied, setCopied] = useState(false)
   const [myNumber, setMyNumber] = useState<string | null>(null)
 
   const userId = profile?.id ?? null
+  const myBadge = useBadge(userId ?? undefined)
   const loadWallet = useCallback(async () => {
     if (!userId) return
     const { data } = await supabase.from('wallets').select('*').eq('user_id', userId).maybeSingle()
@@ -70,13 +75,14 @@ export function ProfileTab() {
       </header>
 
       <div className="profile-body">
-        <div className="profile-card">
+        {profile.banner_url && <div className="profile-banner" style={{ backgroundImage: `url("${profile.banner_url}")` }} />}
+        <div className={`profile-card${profile.banner_url ? ' with-banner' : ''}`} style={{ backgroundImage: backdropTint(myBadge?.st_backdrop) }}>
           <div className="profile-avatar">
             <Avatar name={profile.display_name} seed={profile.id} url={profile.avatar_url} />
           </div>
           <div className="profile-name name-line">
             <span className="ellipsis">{profile.display_name}</span>
-            {profile.is_verified && <VerifiedBadge size={20} />}
+            <Badges userId={profile.id} verified={profile.is_verified} size={20} />
           </div>
           <button className="profile-username" onClick={() => void copyUsername()} title="Скопировать">
             @{profile.username}
@@ -88,20 +94,34 @@ export function ProfileTab() {
           <p className="muted" style={{ margin: '8px 0 0' }}>В Cardinal с {formatJoined(profile.created_at)}</p>
         </div>
 
-        <button className="glass wallet-card" onClick={() => setShowWallet(true)}>
-          <div>
-            <div className="muted">Кошелёк</div>
-            <div className="wallet-line">
-              <b>{fmt(wallet?.stars ?? 0, 0)}</b> звёзд · <b>{fmt(wallet?.crest ?? 0, 3)}</b> crest
-            </div>
-          </div>
-          <span className="chev">›</span>
-        </button>
+        <CardFace
+          user={{ id: profile.id, display_name: profile.display_name, username: profile.username, avatar_url: profile.avatar_url, is_verified: profile.is_verified }}
+          design={myCard.card?.design}
+          balance={wallet?.crest ?? 0}
+          compact
+          label={myCard.card && !myCard.card.show_card ? 'скрыта от других' : undefined}
+          onClick={() => setShowCard(true)}
+        />
+
+        {profile && <RatingCard userId={profile.id} self />}
 
         <h3 className="sub-h">Мои подарки</h3>
         <GiftShelf userId={profile.id} emptyText="Подарков пока нет. Загляните в «Маркет»." />
       </div>
 
+      {showCard && (
+        <CrestCardDialog
+          self
+          user={{ id: profile.id, display_name: profile.display_name, username: profile.username, avatar_url: profile.avatar_url, is_verified: profile.is_verified }}
+          balance={wallet?.crest ?? 0}
+          onChanged={myCard.reload}
+          onClose={() => setShowCard(false)}
+          onOpenWallet={() => {
+            setShowCard(false)
+            setShowWallet(true)
+          }}
+        />
+      )}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showWallet && (
         <WalletDialog

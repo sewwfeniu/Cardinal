@@ -7,6 +7,7 @@ import { Avatar } from './Avatar'
 import { GiftArt } from './GiftArt'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
+import { Stars } from './Coin'
 
 interface Props {
   /** Если получатель известен (из профиля) — выбор человека пропускается */
@@ -117,7 +118,7 @@ export function SendGiftDialog({ to, initialModel, onClose, onSent }: Props) {
                   <button key={m.id} className={`gift-card${model === m.id ? ' on' : ''}`} disabled={out} onClick={() => setModel(m.id)}>
                     <GiftArt model={m.id} size={72} />
                     <b>{m.name}</b>
-                    <span className="muted">{out ? 'Распродан' : `${stars(m.price_stars)} ★`}</span>
+                    <span className="muted">{out ? 'Распродан' : <Stars n={m.price_stars} />}</span>
                     {m.total_supply !== null && !out && <span className="gift-limited">осталось {stars(m.total_supply - m.minted)}</span>}
                   </button>
                 )
@@ -139,7 +140,7 @@ export function SendGiftDialog({ to, initialModel, onClose, onSent }: Props) {
                 Отмена
               </button>
               <button className="btn btn-primary" disabled={!chosen || !target || busy} aria-busy={busy} onClick={() => void send()}>
-                {chosen ? `Подарить за ${stars(chosen.price_stars)} ★` : 'Выберите подарок'}
+                {chosen ? <>Подарить за <Stars n={chosen.price_stars} /></> : 'Выберите подарок'}
               </button>
             </div>
           </>

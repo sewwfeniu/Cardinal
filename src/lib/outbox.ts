@@ -15,6 +15,7 @@ export interface OutboxItem {
   body: string
   kind?: MessageKind
   attachment?: Attachment | null
+  reply_to?: number | null
   created_at: string
   status: OutboxStatus
   error?: string
@@ -108,7 +109,7 @@ export function onDelivered(listener: (m: Message) => void): () => void {
   return () => deliveredListeners.delete(listener)
 }
 
-export function enqueueMessage(chatId: string, body: string, extra?: { kind: MessageKind; attachment: Attachment }): OutboxItem | null {
+export function enqueueMessage(chatId: string, body: string, extra?: { kind?: MessageKind; attachment?: Attachment; reply_to?: number | null }): OutboxItem | null {
   if (!userId) return null
   const item: OutboxItem = {
     client_id: crypto.randomUUID(),
@@ -117,6 +118,7 @@ export function enqueueMessage(chatId: string, body: string, extra?: { kind: Mes
     body,
     kind: extra?.kind ?? 'text',
     attachment: extra?.attachment ?? null,
+    reply_to: extra?.reply_to ?? null,
     created_at: new Date().toISOString(),
     status: 'queued',
   }
@@ -175,6 +177,8 @@ export async function flushOutbox(): Promise<void> {
           body: next.body,
           kind: next.kind ?? 'text',
           attachment: next.attachment ?? null,
+          // колонку отправляем только в ответах: так старая версия базы без reply_to не ломается
+          ...(next.reply_to ? { reply_to: next.reply_to } : {}),
         })
         .select()
         .single()

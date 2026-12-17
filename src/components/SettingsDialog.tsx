@@ -3,9 +3,14 @@ import { useAuth } from '../auth/AuthContext'
 import { errText, USERNAME_HELP } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { invalidateBadge } from '../lib/badges'
+import { removeProfileImage, uploadProfileImage } from '../lib/images'
+import { useStatus } from '../lib/status'
 import type { Profile } from '../lib/types'
 import { Avatar } from './Avatar'
 import { SupportDialog } from './SupportDialog'
+import { WalletDialog } from './WalletDialog'
+import { StarIcon } from './Coin'
 import { UsernameField } from './UsernameField'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
@@ -25,10 +30,23 @@ const TITLES: Record<View, string> = {
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { profile, session, updateProfile, refreshProfile, signOut } = useAuth()
   const [view, setView] = useState<View>('main')
+  const isStaffCreator = useStatus().roles.includes('creator')
   const [support, setSupport] = useState(false)
+  const [showWallet, setShowWallet] = useState(false)
+  const [starCount, setStarCount] = useState<number | null>(null)
+  const profileId = profile?.id
+  const loadStars = useCallback(async () => {
+    if (!profileId) return
+    const { data } = await supabase.from('wallets').select('stars').eq('user_id', profileId).maybeSingle()
+    setStarCount(Number((data as { stars: number } | null)?.stars ?? 0))
+  }, [profileId])
+  useEffect(() => {
+    void loadStars()
+  }, [loadStars])
   if (!profile) return null
 
   return (
+    <>
     <Overlay onClose={onClose}>
       <div className="glass-strong modal settings" style={{ borderRadius: 'var(--radius-l)' }} onClick={(e) => e.stopPropagation()}>
         <div className="settings-head">
@@ -56,6 +74,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             <div className="menu-list">
+              <button className="menu-item stars-item" onClick={() => setShowWallet(true)}>
+                <span className="menu-label">
+                  <StarIcon size={20} /> Звёзды и покупки
+                </span>
+                <span className="menu-value">
+                  {starCount === null ? '' : starCount.toLocaleString('ru-RU')}
+                  <span className="chev">›</span>
+                </span>
+              </button>
               <MenuItem label="Имя и о себе" onClick={() => setView('profile')} />
               <MenuItem label="Юзернейм" value={`@${profile.username}`} onClick={() => setView('username')} />
               <MenuItem label="Конфиденциальность" onClick={() => setView('privacy')} />
@@ -70,7 +97,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {view === 'profile' && <ProfileEdit profile={profile} onSave={updateProfile} onDone={() => setView('main')} />}
+        {view === 'profile' && <ProfileEdit profile={profile} isCreator={isStaffCreator} onSave={updateProfile} onChanged={refreshProfile} onDone={() => setView('main')} />}
         {view === 'username' && <UsernameEdit current={profile.username} onDone={() => { void refreshProfile(); setView('main') }} />}
         {view === 'privacy' && <PrivacyView />}
         {view === 'blocked' && <BlockedView />}
@@ -91,6 +118,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       </div>
       {support && <SupportDialog onClose={() => setSupport(false)} />}
     </Overlay>
+    {showWallet && <WalletDialog userId={profile.id} onClose={() => { setShowWallet(false); void loadStars() }} />}
+    </>
   )
 }
 
@@ -108,17 +137,26 @@ function MenuItem({ label, value, onClick }: { label: string; value?: string; on
 
 function ProfileEdit({
   profile,
+  isCreator,
   onSave,
+  onChanged,
   onDone,
 }: {
   profile: Profile
+  isCreator: boolean
   onSave: (p: { display_name: string; bio: string }) => Promise<string | null>
+  onChanged: () => Promise<void>
   onDone: () => void
 }) {
   const [name, setName] = useState(profile.display_name)
   const [bio, setBio] = useState(profile.bio)
   const [busy, setBusy] = useState(false)
+  const [imgBusy, setImgBusy] = useState<'avatar' | 'banner' | null>(null)
   const [error, setError] = useState('')
+  const [hideV, setHideV] = useState(profile.hide_verified)
+  const [hideM, setHideM] = useState(profile.hide_major)
+  const hasCheck = profile.is_verified || isCreator
+  const hasMajor = profile.major || isCreator
 
   async function save() {
     if (!name.trim()) return setError('Имя не может быть пустым')
@@ -130,10 +168,94 @@ function ProfileEdit({
     else onDone()
   }
 
+  async function pick(kind: 'avatar' | 'banner', file: File | undefined) {
+    if (!file) return
+    setImgBusy(kind)
+    setError('')
+    const err = await uploadProfileImage(profile.id, file, kind, kind === 'avatar' ? profile.avatar_url : profile.banner_url)
+    if (err) setError(err)
+    else await onChanged()
+    setImgBusy(null)
+  }
+
+  async function drop(kind: 'avatar' | 'banner') {
+    setImgBusy(kind)
+    const err = await removeProfileImage(profile.id, kind, kind === 'avatar' ? profile.avatar_url : profile.banner_url)
+    if (err) setError(err)
+    else await onChanged()
+    setImgBusy(null)
+  }
+
+  async function setHidden(next: { v?: boolean; m?: boolean }) {
+    const v = next.v ?? hideV
+    const m = next.m ?? hideM
+    setError('')
+    const { error: e } = await supabase.rpc('set_badge_visibility', { _hide_verified: v, _hide_major: m })
+    if (e) return setError(errText(e))
+    setHideV(v)
+    setHideM(m)
+    invalidateBadge(profile.id)
+    await onChanged()
+  }
+
   return (
     <>
+      <div className="edit-images">
+        {profile.banner_url && <div className="edit-banner" style={{ backgroundImage: `url("${profile.banner_url}")` }} />}
+        <div className="edit-avatar-row">
+          <Avatar name={profile.display_name} seed={profile.id} url={profile.avatar_url} />
+          <div className="edit-img-actions">
+            <label className={`btn${imgBusy ? ' disabled' : ''}`}>
+              {imgBusy === 'avatar' ? 'Загрузка…' : profile.avatar_url ? 'Сменить фото' : 'Загрузить фото'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={imgBusy !== null} onChange={(e) => { void pick('avatar', e.target.files?.[0]); e.target.value = '' }} />
+            </label>
+            {profile.avatar_url && (
+              <button className="btn btn-ghost danger-text" disabled={imgBusy !== null} onClick={() => void drop('avatar')}>
+                Убрать
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="edit-img-actions">
+          <label className={`btn${imgBusy ? ' disabled' : ''}`}>
+            {imgBusy === 'banner' ? 'Загрузка…' : profile.banner_url ? 'Сменить баннер' : 'Добавить баннер'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={imgBusy !== null} onChange={(e) => { void pick('banner', e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {profile.banner_url && (
+            <button className="btn btn-ghost danger-text" disabled={imgBusy !== null} onClick={() => void drop('banner')}>
+              Убрать
+            </button>
+          )}
+        </div>
+      </div>
+
       <input className="field" placeholder="Имя" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
       <textarea className="field" rows={3} placeholder="О себе" maxLength={280} value={bio} onChange={(e) => setBio(e.target.value)} />
+
+      {(hasCheck || hasMajor) && (
+        <div className="edit-badges">
+          <h4 style={{ margin: '4px 0' }}>Значки</h4>
+          {hasCheck && (
+            <label className="switch-row">
+              <span>
+                <b>Показывать галочку</b>
+                <span className="muted block">Галочка подтверждает, что аккаунт настоящий</span>
+              </span>
+              <input type="checkbox" checked={!hideV} onChange={(e) => void setHidden({ v: !e.target.checked })} />
+            </label>
+          )}
+          {hasMajor && (
+            <label className="switch-row">
+              <span>
+                <b>Показывать «Мажор»</b>
+                <span className="muted block">Значок рядом с именем</span>
+              </span>
+              <input type="checkbox" checked={!hideM} onChange={(e) => void setHidden({ m: !e.target.checked })} />
+            </label>
+          )}
+        </div>
+      )}
+
       {error && <p className="msg-error">{error}</p>}
       <button className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={() => void save()}>
         Сохранить

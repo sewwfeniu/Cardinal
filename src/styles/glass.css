@@ -909,3 +909,180 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline
 .bubble.out .voice-track { background: rgba(255, 255, 255, 0.35); }
 .bubble.out .voice-fill { background: #fff; }
 .voice-fill { transition: width 0.2s linear; }
+
+/* =====================================================================
+   Этап 8: логотипы, карта crest, значки, варианты подарков
+   ===================================================================== */
+.coin { display: inline-block; vertical-align: -0.22em; flex: none; filter: drop-shadow(0 1px 1.5px rgba(40, 30, 0, 0.28)); }
+.amount { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.menu-label { display: inline-flex; align-items: center; gap: 10px; }
+
+.crest-card-btn { display: flex; align-items: center; gap: 14px; text-align: left; }
+.crest-card-btn > div { flex: 1; min-width: 0; }
+
+/* Виртуальная карта */
+.vcard { position: relative; border-radius: 22px; padding: 18px 20px; color: #fff; display: flex; flex-direction: column; gap: 22px; min-height: 190px; overflow: hidden;
+  background: radial-gradient(120% 90% at 0% 0%, #7f96ff 0%, #4a5fe0 45%, #2c2a9a 100%);
+  box-shadow: 0 18px 40px rgba(52, 62, 190, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45); animation: modal-in 0.5s var(--ease-spring) both; }
+.vcard::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 65%); }
+.vcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.22) 50%, transparent 62%); transform: translateX(-70%); animation: shine 6s ease-in-out infinite; pointer-events: none; }
+.vcard-top { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; }
+.vcard-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.04em; }
+.vcard-chip { width: 34px; height: 25px; border-radius: 6px; background: linear-gradient(135deg, #ffe9a0, #e6a734); box-shadow: inset 0 0 0 1px rgba(120, 70, 0, 0.3); }
+.vcard-balance { position: relative; z-index: 1; font-size: 34px; font-weight: 800; letter-spacing: -0.01em; }
+.vcard-balance .amount { gap: 8px; }
+.vcard-hidden { letter-spacing: 0.2em; opacity: 0.8; }
+.vcard-bottom { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-top: auto; }
+.vcard-name { display: flex; flex-direction: column; min-width: 0; }
+.vcard-name span { opacity: 0.85; font-size: 14px; }
+.amount-field { display: flex; align-items: center; gap: 10px; }
+.amount-field .field { font-size: 22px; font-weight: 700; }
+
+/* Значки у имени */
+.verified { flex: none; vertical-align: -0.2em; filter: drop-shadow(0 1px 2px rgba(20, 40, 120, 0.3)); }
+.status-gift { display: inline-grid; place-items: center; border-radius: 28%; overflow: hidden; vertical-align: -0.2em; margin-left: 3px; flex: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 4px rgba(20, 30, 70, 0.3); background: var(--glass-strong); }
+.status-gift img { display: block; }
+
+/* Варианты моделей улучшенных подарков */
+.gift-art.var-sunset img { filter: hue-rotate(-25deg) saturate(1.25) drop-shadow(0 6px 10px rgba(20, 30, 70, 0.28)); }
+.gift-art.var-mint img { filter: hue-rotate(110deg) saturate(1.1) drop-shadow(0 6px 10px rgba(20, 30, 70, 0.28)); }
+.gift-art.var-azure img { filter: hue-rotate(190deg) drop-shadow(0 6px 10px rgba(20, 30, 70, 0.28)); }
+.gift-art.var-orchid img { filter: hue-rotate(250deg) saturate(1.15) drop-shadow(0 6px 10px rgba(20, 30, 70, 0.28)); }
+.gift-art.var-ruby img { filter: hue-rotate(-50deg) saturate(1.6) contrast(1.05) drop-shadow(0 6px 10px rgba(120, 0, 30, 0.4)); }
+.gift-art.var-golden img { filter: sepia(0.9) saturate(2.6) hue-rotate(-5deg) brightness(1.1) drop-shadow(0 6px 12px rgba(150, 90, 0, 0.45)); }
+.gift-art.var-void img { filter: grayscale(1) contrast(1.4) brightness(0.55) drop-shadow(0 0 10px rgba(160, 120, 255, 0.7)); }
+.pm { margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.profile-card, .user-head { border-radius: var(--radius-m); transition: background 0.4s; }
+.user-head { padding: 12px; margin: -4px; }
+
+/* Рейтинг */
+.rating-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; border-radius: var(--radius-m); }
+.rating-title { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.rating-points { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.rating-lvl { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(150deg, #7f96ff, #4a5fe0); }
+.rating-lvl.big { min-width: 30px; height: 30px; font-size: 16px; }
+.rating-lvl.neg, .rating-chip.neg .rating-lvl { background: linear-gradient(150deg, #ff8a8a, #d83a3a); }
+.rating-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--glass); border: 1px solid var(--glass-border); }
+.rating-bar { height: 8px; border-radius: 6px; background: rgba(127, 127, 127, 0.22); overflow: hidden; }
+.rating-bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7f96ff, #4a5fe0); transition: width 0.8s var(--ease-out); }
+.rating-help summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
+.rating-help ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Ответы и жесты ---------- */
+.swipe-row { position: relative; touch-action: pan-y; }
+.swipe-row.bubble-row { display: block; }
+.swipe-body { display: flex; width: 100%; will-change: transform; }
+.bubble-row.out > .swipe-body { justify-content: flex-end; }
+.bubble-row.in > .swipe-body { justify-content: flex-start; }
+.swipe-hint { position: absolute; right: 6px; top: 50%; margin-top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: var(--accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 45%, transparent); pointer-events: none; }
+.swipe-hint .icon { transform: scaleX(-1); }
+.quote { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; padding: 5px 10px; margin: 0 0 6px; border: 0; border-left: 3px solid var(--accent);
+  border-radius: 4px 10px 10px 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); cursor: pointer; color: inherit; font: inherit; font-size: 13px; }
+.quote b { color: var(--accent); font-size: 12.5px; }
+.quote span { opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.bubble.out .quote { border-left-color: #fff; background: rgba(255, 255, 255, 0.2); }
+.bubble.out .quote b { color: #fff; }
+.bubble.flash { animation: flash 1.2s ease; }
+@keyframes flash { 0%, 100% { filter: none; } 30% { filter: brightness(1.25) saturate(1.3); box-shadow: 0 0 0 3px var(--accent-soft); } }
+.reply-bar { display: flex; align-items: center; gap: 10px; margin: 6px 14px 0; padding: 8px 10px 8px 12px; border-radius: var(--radius-m); animation: rise 0.25s var(--ease-out) both; }
+.reply-line { align-self: stretch; width: 3px; border-radius: 3px; background: var(--accent); }
+.reply-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13.5px; }
+.reply-text b { color: var(--accent); }
+
+/* ---- stage 8: приветственные пустые состояния, адаптивность ---- */
+.welcome-empty { display: grid; gap: 8px; justify-items: center; max-width: 300px; margin: 0 auto; padding: 24px 12px; animation: rise .4s var(--ease-out) both; }
+.welcome-empty h3 { margin: 0; font-size: 17px; }
+.welcome-empty p { margin: 0; color: var(--text-soft); font-size: 13.5px; line-height: 1.45; }
+.welcome-art { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; font-size: 30px; background: var(--glass-strong); box-shadow: 0 8px 24px rgba(30,40,90,.12); }
+.welcome-empty .btn { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .welcome-empty { animation: none; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .modal { max-height: 94vh; overflow: auto; }
+  .welcome-art { width: 44px; height: 44px; font-size: 22px; }
+  .welcome-empty { padding: 8px; }
+}
+@media (min-width: 801px) and (max-width: 1024px) { .app { grid-template-columns: 300px 1fr; gap: 10px; } }
+
+/* =====================================================================
+   Этап 8b: подарки по 3 в ряд, дизайны карты, жёсткий профессиональный вид
+   ===================================================================== */
+.gift-grid, .gift-grid.big { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gift-grid .gift-card { padding: 10px 6px 12px; min-width: 0; }
+.gift-grid .gift-art, .shelf .gift-art { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.gift-grid .gift-art img, .shelf .gift-art img { width: 72%; height: auto; }
+.gift-grid .gift-card b { font-size: 13.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.shelf-item { width: 100%; display: block; }
+.shelf-price { bottom: 6px; }
+
+/* карта */
+.vcard.tappable { width: 100%; border: 0; text-align: left; cursor: pointer; font: inherit; transition: transform .3s var(--ease-spring), box-shadow .25s; }
+.vcard.tappable:hover { transform: translateY(-2px); }
+.vcard.tappable:active { transform: scale(0.98); }
+.vcard.tappable:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.vcard.compact { min-height: 0; padding: 14px 16px; gap: 14px; border-radius: 20px; animation: none; }
+.vcard.compact .vcard-balance { font-size: 26px; }
+.vcard.compact .vcard-chip { width: 28px; height: 20px; }
+.vcard-label { position: relative; z-index: 1; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.2); backdrop-filter: blur(6px); }
+.vcard-name b { display: flex; align-items: center; gap: 4px; }
+
+.vcard.d-graphite { background: radial-gradient(120% 90% at 0% 0%, #6b7280 0%, #2f343d 50%, #15181e 100%); box-shadow: 0 18px 40px rgba(10,12,20,.45), inset 0 1px 0 rgba(255,255,255,.3); }
+.vcard.d-aurora { background: radial-gradient(90% 80% at 10% 0%, #5ef0c8 0%, transparent 55%), radial-gradient(90% 90% at 100% 100%, #b86bff 0%, transparent 60%), linear-gradient(140deg, #1d6fd1, #2a2f9e); box-shadow: 0 18px 40px rgba(60,80,200,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+.vcard.d-rose { color: #4a2a22; background: radial-gradient(110% 90% at 0% 0%, #fff1ea 0%, #f4c3b4 45%, #d99a8b 100%); box-shadow: 0 18px 40px rgba(180,100,90,.35), inset 0 1px 0 rgba(255,255,255,.7); }
+.vcard.d-emerald { background: radial-gradient(120% 90% at 0% 0%, #4fd69b 0%, #0f8a5f 45%, #064534 100%); box-shadow: 0 18px 40px rgba(8,100,70,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+.vcard.d-sunset { background: linear-gradient(135deg, #ff9a5a 0%, #ff5e7e 50%, #7b3fd6 100%); box-shadow: 0 18px 40px rgba(220,80,110,.4), inset 0 1px 0 rgba(255,255,255,.45); }
+.vcard.d-obsidian { background: radial-gradient(100% 80% at 100% 0%, rgba(230,180,70,.28), transparent 55%), linear-gradient(150deg, #1c1c22, #050507); box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(230,190,90,.5), inset 0 0 0 1px rgba(230,190,90,.25); }
+.vcard.d-obsidian .vcard-brand, .vcard.d-obsidian .vcard-balance { color: #f3d58a; }
+.vcard.d-royal { color: #3d2a05; background: linear-gradient(135deg, #fff1b8 0%, #f2c14e 40%, #c98f1a 75%, #f7d77a 100%); box-shadow: 0 18px 40px rgba(190,130,20,.45), inset 0 1px 0 rgba(255,255,255,.8); }
+.vcard.d-holo { background: linear-gradient(120deg, #7ee8ff, #b79bff, #ff9fd8, #ffe49a, #8effc1, #7ee8ff); background-size: 300% 300%; animation: holo 7s linear infinite; color: #1a1f3a; box-shadow: 0 18px 40px rgba(120,100,220,.4), inset 0 1px 0 rgba(255,255,255,.8); }
+@keyframes holo { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+.vcard.d-rose .vcard-label, .vcard.d-royal .vcard-label, .vcard.d-holo .vcard-label { background: rgba(0,0,0,.12); }
+@media (prefers-reduced-motion: reduce) { .vcard.d-holo, .vcard::after { animation: none; } }
+
+.design-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-height: 60vh; overflow-y: auto; padding: 4px; }
+.design-item { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 22px; border: 1px solid var(--glass-border); background: var(--glass); transition: box-shadow .25s, border-color .2s; }
+.design-item.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.design-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 2px; }
+.design-meta b { display: block; }
+.design-now { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.modal.wide { max-width: 640px; width: calc(100vw - 24px); }
+@media (max-width: 560px) { .design-grid { grid-template-columns: 1fr; } }
+
+/* кнопки: единая «тактильная» отдача */
+.btn { transition: transform .2s var(--ease-spring), box-shadow .2s, background .2s, filter .2s; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn[aria-busy="true"] { opacity: .75; pointer-events: none; }
+.vcard { flex: none; }
+
+/* ===== Этап 9: баннер, редактор профиля, новые дизайны карт ===== */
+.profile-banner { height: 120px; border-radius: var(--radius-m) var(--radius-m) 0 0; background-size: cover; background-position: center; margin-bottom: -34px; position: relative; }
+.profile-banner::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to bottom, transparent 45%, rgba(0,0,0,.18)); }
+.profile-card.with-banner, .user-head.with-banner { position: relative; padding-top: 0; }
+.profile-card.with-banner .profile-avatar .avatar, .user-head.with-banner .avatar { box-shadow: 0 0 0 4px var(--glass-strong); }
+.edit-images { display: grid; gap: 10px; }
+.edit-banner { height: 90px; border-radius: 16px; background-size: cover; background-position: center; }
+.edit-avatar-row { display: flex; align-items: center; gap: 12px; }
+.edit-img-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+label.btn { cursor: pointer; }
+label.btn.disabled { opacity: .6; pointer-events: none; }
+.edit-badges { display: grid; gap: 4px; }
+.verified.major { filter: drop-shadow(0 1px 2px rgba(90,40,200,.35)); }
+
+.vcard.d-ocean { background: radial-gradient(120% 80% at 80% 0%, #7fe3ff 0%, transparent 55%), linear-gradient(160deg, #0a74c9, #05295e); box-shadow: 0 18px 40px rgba(5,60,130,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+.vcard.d-ocean::before { content: ''; position: absolute; inset: auto -10% -30% -10%; height: 60%; background: radial-gradient(60% 100% at 30% 0, rgba(255,255,255,.22), transparent 70%), radial-gradient(60% 100% at 80% 20%, rgba(255,255,255,.14), transparent 70%); pointer-events: none; }
+.vcard.d-sakura { color: #5a1f3a; background: radial-gradient(70% 70% at 90% 10%, #fff 0%, transparent 60%), radial-gradient(40% 40% at 15% 85%, #ffc2d8 0%, transparent 70%), linear-gradient(145deg, #ffe4ee, #f7a9c4); box-shadow: 0 18px 40px rgba(210,90,140,.35), inset 0 1px 0 rgba(255,255,255,.8); }
+.vcard.d-rainbow { background: radial-gradient(60% 50% at 20% 100%, #fff 0%, transparent 60%), radial-gradient(55% 45% at 85% 100%, #fff 0%, transparent 60%), repeating-radial-gradient(circle at 50% 135%, #ff5d5d 0 9%, #ffa24d 9% 18%, #ffe45e 18% 27%, #5be08a 27% 36%, #52b7ff 36% 45%, #8a6bff 45% 54%, #7ec8ff 54% 100%); color: #1d2145; box-shadow: 0 18px 40px rgba(110,110,230,.4), inset 0 1px 0 rgba(255,255,255,.8); }
+.vcard.d-rainbow .vcard-label { background: rgba(255,255,255,.55); }
+.vcard.d-marble { color: #26221a; background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(150,150,150,.12) 22px 23px), radial-gradient(90% 60% at 15% 10%, #fff 0%, #ececec 60%, #d6d6d6 100%); box-shadow: 0 18px 40px rgba(60,60,60,.3), inset 0 1px 0 #fff; }
+.vcard.d-marble::before { content: ''; position: absolute; left: -10%; right: -10%; top: 42%; height: 2px; background: linear-gradient(90deg, transparent, #c9a24a 30%, #f3dc92 55%, transparent); transform: rotate(-14deg); box-shadow: 0 0 6px rgba(201,162,74,.6); }
+.vcard.d-marble .vcard-label { background: rgba(0,0,0,.08); }
+.vcard.d-cosmos { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 20%, #fff, transparent), radial-gradient(2px 2px at 85% 65%, #fff, transparent), radial-gradient(1px 1px at 40% 75%, #fff, transparent), radial-gradient(1px 1px at 10% 80%, #fff, transparent), radial-gradient(80% 70% at 75% 25%, rgba(190,90,255,.55), transparent 60%), radial-gradient(70% 60% at 15% 90%, rgba(60,130,255,.45), transparent 60%), #070718; box-shadow: 0 18px 40px rgba(20,10,80,.6), inset 0 1px 0 rgba(255,255,255,.25); }
+.vcard.d-ocean::before, .vcard.d-marble::before { width: auto; aspect-ratio: auto; border-radius: 0; }
+.vcard.d-marble::before { inset: auto; left: -10%; right: -10%; top: 42%; height: 2px; }
+
+.shelf, .gift-grid { max-width: 560px; margin-left: auto; margin-right: auto; }
+.profile-banner { flex: none; width: 100%; }

@@ -32,10 +32,15 @@ export interface Gift {
   created_at: string
   owner_username: string
   owner_name: string
+  variant: string | null
+  variant_pm: number | null
+  backdrop_pm: number | null
+  pattern_pm: number | null
+  is_status: boolean
 }
 
 export interface GiftEvent {
-  kind: 'sent' | 'upgraded' | 'sold' | 'converted'
+  kind: 'sent' | 'upgraded' | 'sold' | 'converted' | 'transferred'
   from_name: string | null
   to_name: string | null
   price: number | null
@@ -85,6 +90,24 @@ export const BACKDROPS: Record<string, [string, string]> = {
   pearl: ['#fdfbff', '#d4cfe8'],
 }
 
+export const VARIANT_LABEL: Record<string, string> = {
+  classic: 'Классика', sunset: 'Закат', mint: 'Мята', azure: 'Лазурь', orchid: 'Орхидея', ruby: 'Рубин', golden: 'Золото', void: 'Бездна',
+}
+export const PATTERN_LABEL: Record<string, string> = {
+  dots: 'Точки', rings: 'Кольца', waves: 'Волны', sparks: 'Искры', grid: 'Сетка', petals: 'Лепестки', stripes: 'Полосы', rays: 'Лучи',
+}
+export const BACKDROP_LABEL: Record<string, string> = {
+  sky: 'Небо', mint: 'Мята', peach: 'Персик', lilac: 'Сирень', sand: 'Песок', rose: 'Роза', ocean: 'Океан', forest: 'Лес',
+  amber: 'Янтарь', berry: 'Ягода', dusk: 'Сумерки', aurora: 'Аврора', ember: 'Угли', obsidian: 'Обсидиан', pearl: 'Жемчуг',
+}
+
+/** Промилле → «2,5%» */
+export function pmText(pm: number | null | undefined): string {
+  if (!pm) return ''
+  const v = pm / 10
+  return `${v.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`
+}
+
 export function giftSrc(modelId: string): string {
   return `/gifts/${modelId}.svg`
 }
@@ -103,5 +126,14 @@ export function normalizeGift(r: Record<string, unknown>): Gift {
     listed_price: n(r.listed_price),
     base_price: Number(r.base_price),
     upgrade_cost: Number(r.upgrade_cost),
+    variant_pm: n(r.variant_pm),
+    backdrop_pm: n(r.backdrop_pm),
+    pattern_pm: n(r.pattern_pm),
   }
+}
+
+/** Мягкая заливка профиля по фону подарка-статуса */
+export function backdropTint(key: string | null | undefined): string | undefined {
+  const c = key ? BACKDROPS[key] : undefined
+  return c ? `linear-gradient(165deg, ${c[0]}99, ${c[1]}55 60%, transparent)` : undefined
 }

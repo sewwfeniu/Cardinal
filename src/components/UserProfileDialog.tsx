@@ -8,10 +8,16 @@ import { supabase } from '../lib/supabase'
 import { Avatar } from './Avatar'
 import { PostCard } from './PostCard'
 import { ReportDialog } from './ReportDialog'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges } from './VerifiedBadge'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
 import { GiftShelf } from './GiftShelf'
+import { CrestCardDialog } from './CrestCardDialog'
+import { CardFace } from './CardFace'
+import { useCard } from '../lib/card'
+import { RatingCard } from './RatingCard'
+import { useBadge } from '../lib/badges'
+import { backdropTint } from '../lib/gifts'
 import { SendGiftDialog } from './SendGiftDialog'
 
 export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: string; onClose: () => void; onOpenPost: (p: Post) => void }) {
@@ -23,9 +29,12 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
   const [error, setError] = useState('')
   const [report, setReport] = useState(false)
   const [gifting, setGifting] = useState(false)
+  const [card, setCard] = useState(false)
+  const badge = useBadge(userId)
   const [giftKey, setGiftKey] = useState(0)
   const [number, setNumber] = useState<string | null>(null)
   const me = profile?.id === userId
+  const theirCard = useCard(userId)
 
   const load = useCallback(async () => {
     const [a, b] = await Promise.all([
@@ -79,14 +88,16 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
         {!u && !missing && <div className="skeleton" style={{ height: 120 }} />}
         {u && (
           <>
-            <div className="user-head">
+            {u.banner_url && <div className="profile-banner" style={{ backgroundImage: `url("${u.banner_url}")` }} />}
+            <div className={`user-head${u.banner_url ? ' with-banner' : ''}`} style={{ backgroundImage: backdropTint(badge?.st_backdrop) }}>
               <Avatar name={u.display_name} seed={u.id} url={u.avatar_url} system={u.is_system} />
               <div>
                 <b style={{ fontSize: 18 }}>
-                  {u.display_name} {u.is_verified && <VerifiedBadge />}
+                  {u.display_name} <Badges userId={u.id} verified={u.is_verified} size={18} />
                 </b>
                 <div className="muted">@{u.username}</div>
                 {number && <div className="number-chip">#{number}</div>}
+                {!u.is_system && <RatingCard userId={u.id} self={false} />}
                 <div className="muted">{formatJoined(u.created_at)}</div>
               </div>
             </div>
@@ -132,6 +143,9 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
                 </button>
               </div>
             )}
+            {!u.is_system && !me && theirCard.card?.show_card && (
+              <CardFace user={{ id: u.id, display_name: u.display_name, username: u.username, avatar_url: u.avatar_url, is_verified: u.is_verified }} design={theirCard.card.design} compact label="Отправить crest" onClick={() => setCard(true)} />
+            )}
             {!u.is_system && (
               <>
                 <h3 className="sub-h">Подарки</h3>
@@ -153,6 +167,7 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
             ))}
           </>
         )}
+        {card && u && <CrestCardDialog self={false} user={{ id: u.id, display_name: u.display_name, username: u.username, avatar_url: u.avatar_url, is_verified: u.is_verified }} onClose={() => setCard(false)} />}
         {gifting && u && <SendGiftDialog to={{ id: u.id, display_name: u.display_name }} onClose={() => setGifting(false)} onSent={() => setGiftKey((k) => k + 1)} />}
         {report && u && <ReportDialog type="user" targetId={u.id} title={`Пожаловаться на @${u.username}`} onClose={() => setReport(false)} />}
       </div>

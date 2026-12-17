@@ -14,8 +14,9 @@ import { ChatInfoDialog } from './ChatInfoDialog'
 import { ReportDialog } from './ReportDialog'
 import { KindIcon } from './KindIcon'
 import { Ticks } from './Ticks'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges, VerifiedBadge } from './VerifiedBadge'
 import { Icon } from './Icon'
+import { SwipeReply } from './SwipeReply'
 
 interface Props {
   chat: ChatSummary
@@ -62,6 +63,7 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
   const [actionError, setActionError] = useState('')
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<Message | null>(null)
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [saving, setSaving] = useState(false)
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null)
   const [iBlocked, setIBlocked] = useState(false)
@@ -80,6 +82,7 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true) // пользователь у нижнего края — новые сообщения прокручивают вниз
   const lastChatRef = useRef('')
+  const edgeRef = useRef<{ x: number; y: number } | null>(null) // жест «смахнуть от левого края — назад»
   const [hasMore, setHasMore] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -122,6 +125,7 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
   // новый чат: сброс состояния, подписки, первичная загрузка
   useEffect(() => {
     setMessages([])
+    setReplyTo(null)
     setHasMore(false)
     stickRef.current = true
     setEditing(null)
@@ -347,13 +351,36 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
       void saveEdit(body)
       return
     }
-    const item = enqueueMessage(chatId, body)
+    const item = enqueueMessage(chatId, body, replyTo ? { reply_to: replyTo.id } : undefined)
     if (!item) {
       setActionError('Сессия не готова. Обновите страницу.')
       return
     }
     setText('')
+    setReplyTo(null)
     inputRef.current?.focus()
+  }
+
+  function startReply(m: Message) {
+    if (restriction || m.deleted_at) return
+    setReplyTo(m)
+    setSelectedId(null)
+    inputRef.current?.focus()
+  }
+
+  function quotePreview(m: Message | undefined): string {
+    if (!m) return 'Сообщение'
+    if (m.deleted_at) return 'Сообщение удалено'
+    const label: Record<string, string> = { image: 'Фото', video: 'Видео', file: 'Файл', voice: 'Голосовое', sticker: 'Стикер' }
+    return m.body || label[m.kind] || 'Сообщение'
+  }
+
+  function jumpTo(id: number) {
+    const el = document.getElementById(`msg-${id}`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    el.classList.add('flash')
+    setTimeout(() => el.classList.remove('flash'), 1200)
   }
 
   async function remove(m: Message) {
@@ -396,7 +423,20 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
   let lastDay = ''
 
   return (
-    <section className="glass chat-pane">
+    <section
+      className="glass chat-pane"
+      onTouchStart={(e) => {
+        const x = e.touches[0].clientX
+        edgeRef.current = x < 28 ? { x, y: e.touches[0].clientY } : null
+      }}
+      onTouchEnd={(e) => {
+        const s = edgeRef.current
+        edgeRef.current = null
+        if (!s) return
+        const t = e.changedTouches[0]
+        if (t.clientX - s.x > 80 && Math.abs(t.clientY - s.y) < 60 && window.matchMedia('(max-width: 800px)').matches) onBack()
+      }}
+    >
       <header className="chat-head">
         <button className="btn btn-icon btn-ghost only-mobile" onClick={onBack} aria-label="Назад">
           <Icon name="back" />
@@ -412,7 +452,7 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
             <div className="chat-head-title name-line">
               <KindIcon kind={chat.kind} />
               <span className="ellipsis">{chat.peer_display_name}</span>
-              {chat.peer_is_verified && <VerifiedBadge />}
+              {chat.kind === 'direct' && chat.peer_id ? <Badges userId={chat.peer_id} verified={chat.peer_is_verified} /> : chat.peer_is_verified && <VerifiedBadge />}
             </div>
             <div className={`chat-head-sub${presence?.online ? ' online' : ''}`}>
               {isSystem
@@ -464,7 +504,13 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
           </button>
         )}
         {messages.length === 0 && pending.length === 0 && !loadError && (
-          <div className="empty">{isSystem ? 'Здесь появятся уведомления' : 'Напишите первое сообщение'}</div>
+          <div className="empty">
+            <div className="welcome-empty">
+              <div className="welcome-art" aria-hidden="true">{isSystem ? '🔔' : chat.kind === 'channel' ? '📣' : chat.kind === 'group' ? '👥' : '👋'}</div>
+              <h3>{isSystem ? 'Здесь появятся уведомления' : chat.kind === 'channel' ? 'В канале пока тихо' : chat.kind === 'group' ? 'Группа создана' : 'Сообщений пока нет'}</h3>
+              <p>{isSystem ? 'Безопасность аккаунта, покупки и переводы.' : chat.kind === 'channel' ? 'Опубликуйте первую запись, когда будете готовы.' : chat.kind === 'group' ? 'Напишите первое сообщение и пригласите друзей по ссылке.' : 'Поздоровайтесь — напишите первое сообщение.'}</p>
+            </div>
+          </div>
         )}
         {loadError && (
           <div className="empty">
@@ -491,17 +537,29 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
           return (
             <div key={m.id} style={{ display: 'contents' }}>
               {sep && <div className="day-sep glass">{formatDay(m.created_at)}</div>}
-              <div className={`bubble-row ${mine ? 'out' : 'in'}${firstOfRun ? ' run-start' : ''}`}>
-                <div
+              <SwipeReply className={`bubble-row ${mine ? 'out' : 'in'}${firstOfRun ? ' run-start' : ''}`} disabled={deleted || isSystem || Boolean(restriction)} onReply={() => startReply(m)}>
+                <div id={`msg-${m.id}`}
                   className={`bubble ${mine ? 'out' : 'in'}${m.kind === 'sticker' && !deleted ? ' sticker' : ''}${m.kind === 'image' || m.kind === 'video' ? ' has-media' : ''}${deleted ? ' deleted' : ''}${isSystem ? ' system' : ''}${lastOfRun ? ' run-end' : ''}${selectedId === m.id ? ' selected' : ''}`}
                   onClick={() => !deleted && setSelectedId(selectedId === m.id ? null : m.id)}
                 >
                   {!mine && !isDirect && !deleted && firstOfRun && senders[m.sender_id] && (
                     <span className="sender-name" style={{ color: senderColor(m.sender_id) }}>
                       {senders[m.sender_id].display_name}
-                      {senders[m.sender_id].is_verified && <VerifiedBadge size={12} />}
+                      <Badges userId={m.sender_id} verified={senders[m.sender_id].is_verified} size={12} />
                     </span>
                   )}
+                  {!deleted && m.reply_to ? (
+                    <button
+                      className="quote"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        jumpTo(m.reply_to as number)
+                      }}
+                    >
+                      <b>{(() => { const q = messages.find((x) => x.id === m.reply_to); return q ? (q.sender_id === me.id ? 'Вы' : (senders[q.sender_id]?.display_name ?? chat.peer_display_name)) : 'Ответ' })()}</b>
+                      <span>{quotePreview(messages.find((x) => x.id === m.reply_to))}</span>
+                    </button>
+                  ) : null}
                   {deleted ? 'Сообщение удалено' : <MessageContent m={m} />}
                   <span className="bubble-meta">
                     {m.edited_at && !deleted ? 'изм. ' : ''}
@@ -510,6 +568,9 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
                   </span>
                   {mine && !deleted && (
                     <div className="bubble-actions">
+                      <button className="mini-btn" onClick={() => startReply(m)} disabled={Boolean(restriction)}>
+                        Ответить
+                      </button>
                       {(m.kind === 'text' || m.kind === 'image' || m.kind === 'video' || m.kind === 'file') && (
                         <button className="mini-btn" onClick={() => startEdit(m)} disabled={Boolean(restriction)}>
                           Изменить
@@ -522,6 +583,9 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
                   )}
                   {!mine && !deleted && !isSystem && (
                     <div className="bubble-actions">
+                      <button className="mini-btn" onClick={() => startReply(m)} disabled={Boolean(restriction)}>
+                        Ответить
+                      </button>
                       {canModerate && (
                         <button className="mini-btn" onClick={() => void remove(m)}>
                           Удалить
@@ -536,7 +600,7 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
                     </div>
                   )}
                 </div>
-              </div>
+              </SwipeReply>
             </div>
           )
         })}
@@ -598,6 +662,18 @@ export function ChatWindow({ chat, me, syncTick, onBack, onChanged }: Props) {
         </p>
       ) : (
         <>
+          {replyTo && !editing && (
+            <div className="reply-bar glass">
+              <span className="reply-line" />
+              <div className="reply-text">
+                <b>{replyTo.sender_id === me.id ? 'Вы' : (senders[replyTo.sender_id]?.display_name ?? chat.peer_display_name)}</b>
+                <span className="ellipsis">{quotePreview(replyTo)}</span>
+              </div>
+              <button className="icon-btn" onClick={() => setReplyTo(null)} aria-label="Отменить ответ">
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          )}
           {editing && (
             <p className="muted" style={{ padding: '0 18px', margin: '4px 0 0' }}>
               Редактирование сообщения · Esc — отмена

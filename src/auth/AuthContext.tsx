@@ -8,6 +8,9 @@ import type { Profile } from '../lib/types'
 interface AuthState {
   session: Session | null
   profile: Profile | null
+  /** причина, по которой профиль не загрузился (null — всё хорошо или ещё грузим) */
+  profileError: string | null
+  retryProfile: () => void
   loading: boolean
   signIn: (email: string, password: string) => Promise<string | null>
   signUp: (email: string, password: string) => Promise<{ error: string | null; needsConfirm: boolean }>
@@ -40,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(configured)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!configured) return
@@ -57,21 +62,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single()
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
     if (data) setProfile(data as Profile)
   }, [userId])
 
-  // профиль, очередь отправки и учёт устройства — на каждого вошедшего пользователя
+  // Загрузка профиля: повторы, самовосстановление и понятная ошибка вместо вечного спиннера
   useEffect(() => {
     if (!userId) {
       setProfile(null)
+      setProfileError(null)
       resetOutbox()
       return
     }
-    void refreshProfile()
+    let alive = true
+    setProfileError(null)
+    void (async () => {
+      let lastError = ''
+      for (let i = 0; i < 3 && alive; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, i * 700))
+        const res = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+        if (res.error) {
+          lastError = res.error.code ? `${res.error.code}: ${res.error.message}` : res.error.message
+          continue
+        }
+        if (res.data) {
+          if (alive) setProfile(res.data as Profile)
+          return
+        }
+        // строки профиля нет: создаём её (миграции/триггер могли отработать позже регистрации)
+        const fix = await supabase.rpc('ensure_profile')
+        if (fix.error) {
+          lastError = fix.error.code ? `${fix.error.code}: ${fix.error.message}` : fix.error.message
+          continue
+        }
+      }
+      if (alive) setProfileError(lastError || 'Профиль не найден')
+    })()
     initOutbox(userId)
     void supabase.rpc('register_login', { _device_id: getDeviceId(), _label: getDeviceLabel() })
-  }, [userId, refreshProfile])
+    return () => {
+      alive = false
+    }
+  }, [userId, attempt])
+
+  const retryProfile = useCallback(() => setAttempt((n) => n + 1), [])
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
@@ -110,8 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AuthState>(
-    () => ({ session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile }),
-    [session, profile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile],
+    () => ({ session, profile, profileError, retryProfile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile }),
+    [session, profile, profileError, retryProfile, loading, signIn, signUp, verifyEmailCode, resendEmailCode, signOut, refreshProfile, updateProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

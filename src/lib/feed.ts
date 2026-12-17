@@ -91,6 +91,7 @@ export interface PublicUser {
   follows_me: boolean
   i_blocked: boolean
   blocked_me: boolean
+  banner_url?: string | null
 }
 
 export const BUCKET = 'post-media'

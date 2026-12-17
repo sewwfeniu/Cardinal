@@ -5,6 +5,10 @@ export interface Profile {
   bio: string
   avatar_url: string | null
   is_verified: boolean
+  major: boolean
+  hide_verified: boolean
+  hide_major: boolean
+  banner_url: string | null
   is_system: boolean
   onboarded: boolean
   terms_accepted_at: string | null
@@ -44,6 +48,7 @@ export interface Message {
   deleted_at: string | null
   kind: MessageKind
   attachment: Attachment | null
+  reply_to?: number | null
 }
 
 export type MessageKind = 'text' | 'image' | 'video' | 'file' | 'voice' | 'sticker'
@@ -75,7 +80,7 @@ export interface StarPackage {
 
 export interface WalletTx {
   id: number
-  kind: 'purchase' | 'refund' | 'exchange_stars_to_crest' | 'exchange_crest_to_stars' | 'admin_adjust' | 'gift_send' | 'gift_upgrade' | 'gift_convert' | 'market_buy' | 'market_sale' | 'number_buy'
+  kind: 'purchase' | 'refund' | 'exchange_stars_to_crest' | 'exchange_crest_to_stars' | 'admin_adjust' | 'gift_send' | 'gift_upgrade' | 'gift_convert' | 'market_buy' | 'market_sale' | 'number_buy' | 'crest_send' | 'crest_receive' | 'gift_transfer' | 'design_buy'
   currency: 'stars' | 'crest'
   amount: number
   balance_after: number

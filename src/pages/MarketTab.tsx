@@ -4,11 +4,12 @@ import { Avatar } from '../components/Avatar'
 import { GiftArt } from '../components/GiftArt'
 import { GiftDialog } from '../components/GiftDialog'
 import { SendGiftDialog } from '../components/SendGiftDialog'
-import { VerifiedBadge } from '../components/VerifiedBadge'
+import { Badges } from '../components/VerifiedBadge'
 import { errText } from '../lib/api'
 import { normalizeGift, stars, type Gift, type GiftModel, type LeaderRow, type NumberRow } from '../lib/gifts'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../lib/toast'
+import { Stars } from '../components/Coin'
 
 type Section = 'shop' | 'lots' | 'numbers' | 'top'
 const SECTIONS: Array<[Section, string]> = [
@@ -65,7 +66,7 @@ function Shop() {
             <button key={m.id} className="gift-card" disabled={out} onClick={() => setPick(m.id)}>
               <GiftArt model={m.id} size={96} />
               <b>{m.name}</b>
-              <span className="muted">{out ? 'Распродан' : `${stars(m.price_stars)} ★`}</span>
+              <span className="muted">{out ? 'Распродан' : <Stars n={m.price_stars} />}</span>
               {m.total_supply !== null && <span className="gift-limited">{out ? 'лимит исчерпан' : `осталось ${stars(m.total_supply - m.minted)} из ${stars(m.total_supply)}`}</span>}
             </button>
           )
@@ -93,11 +94,11 @@ function Lots() {
       <div className="gift-grid big">
         {lots.map((g) => (
           <button key={g.id} className="gift-card" onClick={() => setOpen(g)}>
-            <GiftArt model={g.model_id} backdrop={g.backdrop} pattern={g.pattern} rarity={g.rarity} size={96} />
+            <GiftArt model={g.model_id} backdrop={g.backdrop} pattern={g.pattern} variant={g.variant} rarity={g.rarity} size={96} />
             <b>
               {g.model_name} #{g.serial}
             </b>
-            <span className="price-tag">{stars(g.listed_price ?? 0)} ★</span>
+            <span className="price-tag"><Stars n={g.listed_price ?? 0} /></span>
           </button>
         ))}
       </div>
@@ -138,7 +139,7 @@ function Numbers() {
 
   return (
     <>
-      <p className="muted">Короткие номера для профиля. Купленный номер можно показать в профиле или перепродать (комиссия 10%).</p>
+      <p className="muted">Короткие номера для профиля. Купленный номер можно показать в профиле или перепродать (комиссия от 6% до 12%, чем выше ваш уровень в рейтинге, тем ниже).</p>
       <div className="row-2">
         <input className="field" inputMode="numeric" placeholder="Поиск по началу номера" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} />
         <label className="check" style={{ whiteSpace: 'nowrap' }}>
@@ -164,7 +165,7 @@ function Numbers() {
                 </>
               ) : r.price ? (
                 <>
-                  <b>{stars(r.price)} ★</b>
+                  <b><Stars n={r.price} /></b>
                   <button className="btn" onClick={() => void act(r.num, () => supabase.rpc('number_set_price', { _num: r.num, _price: null }), 'Снято с продажи')}>
                     Снять
                   </button>
@@ -182,7 +183,7 @@ function Numbers() {
             ) : (
               r.price !== null && (
                 <button className="btn btn-primary" disabled={busy === r.num} aria-busy={busy === r.num} onClick={() => void act(r.num, () => supabase.rpc('number_buy', { _num: r.num, _max_price: r.price }), 'Номер куплен')}>
-                  {stars(r.price)} ★
+                  <Stars n={r.price} />
                 </button>
               )
             )}
@@ -193,15 +194,16 @@ function Numbers() {
   )
 }
 
-const TOPS: Array<['collection' | 'generous' | 'rare', string, string]> = [
+const TOPS: Array<['collection' | 'generous' | 'rare' | 'rating', string, string]> = [
   ['collection', 'Коллекции', 'Суммарная стоимость подарков'],
   ['rare', 'Редкости', 'Очки за редкие улучшенные подарки'],
   ['generous', 'Щедрые', 'Сколько звёзд потрачено на подарки'],
+  ['rating', 'Уровень', 'Очки рейтинга: растут за подарки, падают, если их перепродали'],
 ]
 
 function Top() {
   const { profile } = useAuth()
-  const [kind, setKind] = useState<'collection' | 'generous' | 'rare'>('collection')
+  const [kind, setKind] = useState<'collection' | 'generous' | 'rare' | 'rating'>('collection')
   const [rows, setRows] = useState<LeaderRow[] | null>(null)
   const [hidden, setHidden] = useState(false)
   const [error, setError] = useState('')
@@ -248,7 +250,7 @@ function Top() {
             <span className={`top-rank r${r.rank <= 3 ? r.rank : 0}`}>{r.rank}</span>
             <Avatar name={r.display_name} seed={r.user_id} url={r.avatar_url} />
             <span className="ellipsis">
-              <b>{r.display_name}</b> {r.is_verified && <VerifiedBadge />}
+              <b>{r.display_name}</b> <Badges userId={r.user_id} verified={r.is_verified} />
               <span className="muted"> @{r.username}</span>
             </span>
             <span className="grow" />

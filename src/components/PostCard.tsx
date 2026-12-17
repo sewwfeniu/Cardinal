@@ -7,7 +7,7 @@ import { useOutsideClose } from '../lib/useOutsideClose'
 import { supabase } from '../lib/supabase'
 import { Avatar } from './Avatar'
 import { ReportDialog } from './ReportDialog'
-import { VerifiedBadge } from './VerifiedBadge'
+import { Badges } from './VerifiedBadge'
 import { Icon } from './Icon'
 
 interface Props {
@@ -175,7 +175,7 @@ export function PostCard({ post, onChange, onRemoved, onOpenComments, onRepost, 
           <Avatar name={post.author_name} seed={post.author_id} url={post.author_avatar} small />
           <span className="post-names">
             <b>
-              {post.author_name} {post.author_verified && <VerifiedBadge size={14} />}
+              {post.author_name} <Badges userId={post.author_id} verified={post.author_verified} size={14} />
             </b>
             <span className="muted">
               @{post.author_username} · {timeAgo(post.created_at)}
@@ -260,7 +260,7 @@ export function PostCard({ post, onChange, onRemoved, onOpenComments, onRepost, 
             <>
               <button className="post-author" onClick={() => nav.openUser(rp.author_id!)}>
                 <b>
-                  {rp.author_name} {rp.author_verified && <VerifiedBadge size={13} />}
+                  {rp.author_name} <Badges userId={rp.author_id} verified={rp.author_verified} size={13} />
                 </b>
                 <span className="muted"> @{rp.author_username} · {timeAgo(rp.created_at!)}</span>
               </button>

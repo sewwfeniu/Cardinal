@@ -3,6 +3,7 @@ import { errText } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import type { StarPackage, Wallet, WalletTx } from '../lib/types'
 import { Overlay } from './Overlay'
+import { SendCrestPicker } from './SendCrestPicker'
 
 interface Props {
   userId: string
@@ -21,6 +22,10 @@ const KIND_LABEL: Record<WalletTx['kind'], string> = {
   market_buy: 'Покупка на маркете',
   market_sale: 'Продажа на маркете',
   number_buy: 'Покупка номера',
+  crest_send: 'Перевод crest',
+  crest_receive: 'Получен перевод crest',
+  gift_transfer: 'Передача подарка',
+  design_buy: 'Дизайн карты',
 }
 
 function fmt(n: number, max = 6): string {
@@ -55,6 +60,7 @@ export function WalletDialog({ userId, onClose }: Props) {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [buying, setBuying] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const [mode, setMode] = useState<'toCrest' | 'toStars'>('toCrest')
   const [amount, setAmount] = useState('')
   const [exchanging, setExchanging] = useState(false)
@@ -169,6 +175,7 @@ export function WalletDialog({ userId, onClose }: Props) {
   }
 
   return (
+    <>
     <Overlay onClose={onClose}>
       <div className="glass-strong modal wallet" style={{ borderRadius: 'var(--radius-l)' }} onClick={(e) => e.stopPropagation()}>
         <h2>Кошелёк</h2>
@@ -188,6 +195,10 @@ export function WalletDialog({ userId, onClose }: Props) {
               </div>
             </div>
             <p className="hint" style={{ margin: 0 }}>1 crest = 1000 звёзд. Crest существует только внутри Cardinal. Обмен звёзд на crest без комиссии, обратно — комиссия от 4% до 15% в зависимости от суммы.</p>
+
+            <button className="btn btn-primary" onClick={() => setPicking(true)}>
+              Отправить crest
+            </button>
 
             <h3 className="section-title">Купить звёзды</h3>
             <div className="pkg-grid">
@@ -258,5 +269,7 @@ export function WalletDialog({ userId, onClose }: Props) {
         </div>
       </div>
     </Overlay>
+    {picking && <SendCrestPicker onClose={() => { setPicking(false); void reload() }} />}
+    </>
   )
 }

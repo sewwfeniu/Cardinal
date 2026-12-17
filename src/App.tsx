@@ -7,7 +7,7 @@ import { Onboarding } from './pages/Onboarding'
 import { Shell } from './pages/Shell'
 
 export function App() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileError, retryProfile, signOut } = useAuth()
   const status = useStatus()
 
   if (!configured) {
@@ -26,10 +26,42 @@ export function App() {
 
   if (loading) return <div className="center-screen">Загрузка…</div>
   if (!session) return <AuthPage />
+  if (!profile && profileError) return <ProfileProblem error={profileError} onRetry={retryProfile} onSignOut={() => void signOut()} />
+  if (profile && !status.loaded && status.error) return <ProfileProblem error={status.error} onRetry={() => void status.refresh()} onSignOut={() => void signOut()} />
   if (!profile || !status.loaded) return <div className="center-screen">Загрузка…</div>
 
   // блокировка важнее всего: заблокированный видит только экран бана
   if (status.ban) return <BanScreen ban={status.ban} />
   if (!profile.onboarded) return <Onboarding />
   return <Shell />
+}
+
+function hint(error: string): string {
+  const e = error.toLowerCase()
+  if (e.includes('failed to fetch') || e.includes('network')) return 'Нет соединения с сервером. Проверьте интернет и повторите.'
+  if (e.includes('42p01') || e.includes('pgrst205') || e.includes('does not exist') || e.includes('schema cache')) {
+    return 'База данных не настроена: в Supabase нужно выполнить все миграции по порядку.'
+  }
+  if (e.includes('42883') || e.includes('pgrst202')) return 'В базе нет нужной функции: выполните последние миграции.'
+  return 'Не удалось загрузить профиль.'
+}
+
+function ProfileProblem({ error, onRetry, onSignOut }: { error: string; onRetry: () => void; onSignOut: () => void }) {
+  return (
+    <div className="auth-wrap">
+      <div className="glass config-warn" role="alert">
+        <h2 style={{ marginTop: 0 }}>Профиль не загрузился</h2>
+        <p>{hint(error)}</p>
+        <p className="muted small" style={{ wordBreak: 'break-word' }}>{error}</p>
+        <div className="modal-actions">
+          <button className="btn" onClick={onSignOut}>
+            Выйти
+          </button>
+          <button className="btn btn-primary" onClick={onRetry}>
+            Повторить
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
