@@ -12,11 +12,13 @@ import { Badges } from './VerifiedBadge'
 import { Overlay } from './Overlay'
 import { Icon } from './Icon'
 import { GiftShelf } from './GiftShelf'
+import { ProfileMusic } from './ProfileMusic'
 import { CrestCardDialog } from './CrestCardDialog'
-import { CardFace } from './CardFace'
+import { CrestIcon } from './Coin'
 import { useCard } from '../lib/card'
-import { RatingCard } from './RatingCard'
+import { RatingBadge } from './RatingCard'
 import { useBadge } from '../lib/badges'
+import { IdChip } from './IdChip'
 import { backdropTint } from '../lib/gifts'
 import { SendGiftDialog } from './SendGiftDialog'
 
@@ -89,15 +91,16 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
         {u && (
           <>
             {u.banner_url && <div className="profile-banner" style={{ backgroundImage: `url("${u.banner_url}")` }} />}
-            <div className={`user-head${u.banner_url ? ' with-banner' : ''}`} style={{ backgroundImage: backdropTint(badge?.st_backdrop) }}>
-              <Avatar name={u.display_name} seed={u.id} url={u.avatar_url} system={u.is_system} />
+            <div className={`user-head${u.banner_url ? ' with-banner' : ''}${!badge?.st_backdrop && badge?.theme ? ' ' + badge.theme : ''}`} style={{ backgroundImage: backdropTint(badge?.st_backdrop) }}>
+              <Avatar name={u.display_name} seed={u.id} url={u.avatar_url} system={u.is_system} userId={u.id} />
               <div>
                 <b style={{ fontSize: 18 }}>
-                  {u.display_name} <Badges userId={u.id} verified={u.is_verified} size={18} />
+                  {u.display_name} <Badges userId={u.id} verified={u.is_verified} size={18} /> {!u.is_system && <RatingBadge userId={u.id} self={false} />}
                 </b>
                 <div className="muted">@{u.username}</div>
+                {u.public_id !== null && u.public_id !== undefined && !u.is_system && <IdChip id={u.public_id} />}
                 {number && <div className="number-chip">#{number}</div>}
-                {!u.is_system && <RatingCard userId={u.id} self={false} />}
+                
                 <div className="muted">{formatJoined(u.created_at)}</div>
               </div>
             </div>
@@ -144,10 +147,18 @@ export function UserProfileDialog({ userId, onClose, onOpenPost }: { userId: str
               </div>
             )}
             {!u.is_system && !me && theirCard.card?.show_card && (
-              <CardFace user={{ id: u.id, display_name: u.display_name, username: u.username, avatar_url: u.avatar_url, is_verified: u.is_verified }} design={theirCard.card.design} compact label="Отправить crest" onClick={() => setCard(true)} />
+              <button type="button" className="glass balance-row" onClick={() => setCard(true)}>
+                <span className="balance-row-label">
+                  <CrestIcon size={22} /> Карта Cardinal
+                </span>
+                <span className="balance-row-amount muted">
+                  Отправить crest <span className="chev">›</span>
+                </span>
+              </button>
             )}
             {!u.is_system && (
               <>
+                <ProfileMusic userId={u.id} />
                 <h3 className="sub-h">Подарки</h3>
                 <GiftShelf userId={u.id} reloadKey={giftKey} />
               </>

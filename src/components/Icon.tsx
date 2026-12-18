@@ -60,6 +60,12 @@ const PATHS: Record<string, JSX.Element> = {
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  music: <path d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z" />,
+  next: <path d="M6 5.5v13l9-6.5zM18 5.5v13" />,
+  prev: <path d="M18 5.5v13L9 12zM6 5.5v13" />,
+  up: <path d="m6 14.5 6-6 6 6" />,
+  down: <path d="m6 9.5 6 6 6-6" />,
+  trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" />,
 }
 
 interface Props extends Omit<SVGProps<SVGSVGElement>, 'name'> {

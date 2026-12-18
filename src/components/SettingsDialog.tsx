@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase'
 import { invalidateBadge } from '../lib/badges'
 import { removeProfileImage, uploadProfileImage } from '../lib/images'
 import { useStatus } from '../lib/status'
+import { useNav } from '../lib/nav'
+import { useToast } from '../lib/toast'
 import type { Profile } from '../lib/types'
 import { Avatar } from './Avatar'
 import { SupportDialog } from './SupportDialog'
@@ -32,6 +34,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [view, setView] = useState<View>('main')
   const isStaffCreator = useStatus().roles.includes('creator')
   const [support, setSupport] = useState(false)
+  const nav = useNav()
+  const toast = useToast()
   const [showWallet, setShowWallet] = useState(false)
   const [starCount, setStarCount] = useState<number | null>(null)
   const profileId = profile?.id
@@ -43,6 +47,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void loadStars()
   }, [loadStars])
+  async function openSupport() {
+    const { data, error } = await supabase.rpc('support_open')
+    if (error || !data) {
+      toast.show(error ? errText(error) : 'Не удалось открыть чат поддержки')
+      return
+    }
+    onClose()
+    nav.openChat(data as string)
+  }
   if (!profile) return null
 
   return (
@@ -88,7 +101,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <MenuItem label="Конфиденциальность" onClick={() => setView('privacy')} />
               <MenuItem label="Заблокированные" onClick={() => setView('blocked')} />
               <MenuItem label="Верификация" value={profile.is_verified ? 'Подтверждён' : undefined} onClick={() => setView('verification')} />
-              <MenuItem label="Поддержка" onClick={() => setSupport(true)} />
+              <MenuItem label="Поддержка" value="@support" onClick={() => void openSupport()} />
               <MenuItem label="О приложении" onClick={() => setView('about')} />
             </div>
             <button className="btn danger-text" onClick={() => void signOut()}>

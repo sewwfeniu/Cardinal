@@ -8,6 +8,8 @@ export interface Badge {
   verified: boolean
   style: 'blue' | 'black' | 'gold'
   major: boolean
+  frame: string | null
+  theme: string | null
   st_model: string | null
   st_name: string | null
   st_serial: number | null

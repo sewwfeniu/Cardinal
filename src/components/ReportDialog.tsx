@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { Overlay } from './Overlay'
 
 interface Props {
-  type: 'user' | 'message' | 'post' | 'comment'
+  type: 'user' | 'message' | 'post' | 'comment' | 'track'
   targetId: string
   title: string
   onClose: () => void

@@ -47,6 +47,7 @@ export function MarketTab() {
 
 function Shop() {
   const [models, setModels] = useState<GiftModel[]>([])
+  const [loadError, setLoadError] = useState('')
   const [pick, setPick] = useState<string | null>(null)
   useEffect(() => {
     void supabase
@@ -54,11 +55,15 @@ function Shop() {
       .select('*')
       .eq('is_active', true)
       .order('sort')
-      .then(({ data }) => setModels((data ?? []) as GiftModel[]))
+      .then(({ data, error: e }) => {
+        if (e) setLoadError(errText(e, 'Не удалось загрузить подарки. Проверьте миграции и интернет.'))
+        setModels((data ?? []) as GiftModel[])
+      })
   }, [])
   return (
     <>
       <p className="muted">Выберите подарок и получателя. Подарок можно улучшить: он получит уникальный вид и его можно будет продать.</p>
+      {loadError && <p className="msg-error">{loadError}</p>}
       <div className="gift-grid big">
         {models.map((m) => {
           const out = m.total_supply !== null && m.minted >= m.total_supply

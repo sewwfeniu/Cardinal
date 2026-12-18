@@ -1,3 +1,4 @@
+import { QrLoginPanel } from '../components/QrLoginPanel'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 
@@ -5,7 +6,7 @@ const RESEND_SECONDS = 60
 
 export function AuthPage() {
   const { signIn, signUp, verifyEmailCode, resendEmailCode } = useAuth()
-  const [mode, setMode] = useState<'login' | 'register' | 'confirm'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'confirm' | 'qr'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
@@ -21,7 +22,7 @@ export function AuthPage() {
     return () => clearTimeout(t)
   }, [cooldown])
 
-  function switchMode(next: 'login' | 'register') {
+  function switchMode(next: 'login' | 'register' | 'qr') {
     setMode(next)
     setError('')
     setInfo('')
@@ -85,6 +86,18 @@ export function AuthPage() {
       setInfo('Код отправлен повторно.')
       setCooldown(RESEND_SECONDS)
     }
+  }
+
+  if (mode === 'qr') {
+    return (
+      <div className="auth-wrap">
+        <div className="glass auth-card">
+          <div className="auth-logo">C</div>
+          <h1 className="auth-title">Вход по QR</h1>
+          <QrLoginPanel onBack={() => switchMode('login')} />
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -160,6 +173,12 @@ export function AuthPage() {
         <button className="btn btn-primary" type="submit" disabled={busy} aria-busy={busy}>
           {busy ? 'Подождите…' : mode === 'login' ? 'Войти' : mode === 'register' ? 'Продолжить' : 'Подтвердить'}
         </button>
+
+        {mode === 'login' && (
+          <button className="btn btn-ghost" type="button" onClick={() => switchMode('qr')}>
+            Войти по QR-коду
+          </button>
+        )}
 
         {mode === 'confirm' && (
           <>

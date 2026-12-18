@@ -92,6 +92,7 @@ export interface PublicUser {
   i_blocked: boolean
   blocked_me: boolean
   banner_url?: string | null
+  public_id?: number | null
 }
 
 export const BUCKET = 'post-media'

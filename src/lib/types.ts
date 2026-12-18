@@ -9,6 +9,9 @@ export interface Profile {
   hide_verified: boolean
   hide_major: boolean
   banner_url: string | null
+  public_id: number | null
+  frame_id: string | null
+  theme_id: string | null
   is_system: boolean
   onboarded: boolean
   terms_accepted_at: string | null

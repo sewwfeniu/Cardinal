@@ -9,6 +9,8 @@ import { Avatar } from './Avatar'
 import { ReportDialog } from './ReportDialog'
 import { Badges } from './VerifiedBadge'
 import { Icon } from './Icon'
+import { TrackRow } from './TrackRow'
+import { usePostTrack } from '../lib/postTracks'
 
 interface Props {
   post: Post
@@ -248,6 +250,7 @@ export function PostCard({ post, onChange, onRemoved, onOpenComments, onRepost, 
         <>
           {post.body && <p className="post-body">{post.body}</p>}
           <MediaGrid media={post.media} />
+          <PostTrack postId={post.id} />
           {post.poll && <Poll postId={post.id} poll={post.poll} onUpdated={() => void refreshSelf()} />}
         </>
       )}
@@ -299,5 +302,15 @@ export function PostCard({ post, onChange, onRemoved, onOpenComments, onRepost, 
       {msg && <p className="muted post-flash">{msg}</p>}
       {report && <ReportDialog type="post" targetId={String(post.id)} title="Пожаловаться на публикацию" onClose={() => setReport(false)} />}
     </article>
+  )
+}
+
+function PostTrack({ postId }: { postId: number }) {
+  const t = usePostTrack(postId)
+  if (!t) return null
+  return (
+    <div className="post-track glass">
+      <TrackRow track={t} queue={[t]} />
+    </div>
   )
 }

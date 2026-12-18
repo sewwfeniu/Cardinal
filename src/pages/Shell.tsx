@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStatus } from '../lib/status'
 import { supabase } from '../lib/supabase'
 import { JoinChatDialog } from '../components/JoinChatDialog'
@@ -6,9 +6,14 @@ import { AdminPanel } from './AdminPanel'
 import { FeedTab } from './FeedTab'
 import { MessengerPage } from './MessengerPage'
 import { MarketTab } from './MarketTab'
+import { MusicTab } from './MusicTab'
+import { ApproveLoginDialog } from '../components/ApproveLoginDialog'
+import { MiniPlayer } from '../components/MiniPlayer'
 import { ProfileTab } from './ProfileTab'
+import { UserProfileDialog } from '../components/UserProfileDialog'
+import { NavContext } from '../lib/nav'
 
-type Tab = 'feed' | 'chats' | 'market' | 'profile' | 'admin'
+type Tab = 'feed' | 'chats' | 'music' | 'market' | 'profile' | 'admin'
 
 const ICONS: Record<Tab, ReactNode> = {
   feed: (
@@ -20,6 +25,13 @@ const ICONS: Record<Tab, ReactNode> = {
   chats: (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" />
+    </svg>
+  ),
+  music: (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 18V6l10-2v12" />
+      <circle cx="6.5" cy="18" r="2.5" />
+      <circle cx="16.5" cy="16" r="2.5" />
     </svg>
   ),
   market: (
@@ -42,7 +54,7 @@ const ICONS: Record<Tab, ReactNode> = {
   ),
 }
 
-const LABELS: Record<Tab, string> = { feed: 'Лента', chats: 'Чаты', market: 'Маркет', profile: 'Профиль', admin: 'Модерация' }
+const LABELS: Record<Tab, string> = { feed: 'Лента', chats: 'Чаты', music: 'Музыка', market: 'Маркет', profile: 'Профиль', admin: 'Модерация' }
 
 export function Shell() {
   const { isStaff, mute, freeze } = useStatus()
@@ -78,6 +90,31 @@ export function Shell() {
     setLinkPost(null)
     if (/^\/p\//.test(window.location.pathname)) window.history.pushState(null, '', '/')
   }
+  // профиль, открытый из QR-кода, ссылки /u/ID или любого раздела
+  const UUID_PATH = /^\/u\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i
+  const [viewUser, setViewUser] = useState<string | null>(() => window.location.pathname.match(UUID_PATH)?.[1]?.toLowerCase() ?? null)
+  function closeUser() {
+    setViewUser(null)
+    if (/^\/u\//.test(window.location.pathname)) window.history.pushState(null, '', '/')
+  }
+  const globalNav = {
+    openUser: (id: string) => setViewUser(id),
+    openPost: (id: number) => {
+      setViewUser(null)
+      setLinkPost(id)
+    },
+    openChat: (id: string) => {
+      setViewUser(null)
+      setWantChat(id)
+      setTab('chats')
+    },
+  }
+  const LOGIN_PATH = /^\/login\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i
+  const [loginId, setLoginId] = useState<string | null>(() => window.location.pathname.match(LOGIN_PATH)?.[1]?.toLowerCase() ?? null)
+  function closeLogin() {
+    setLoginId(null)
+    if (/^\/login\//.test(window.location.pathname)) window.history.pushState(null, '', '/')
+  }
   const [unread, setUnread] = useState(0)
 
   // «в сети»: время ставит сервер
@@ -94,14 +131,41 @@ export function Shell() {
     }
   }, [])
 
-  const tabs: Tab[] = isStaff ? ['feed', 'chats', 'market', 'profile', 'admin'] : ['feed', 'chats', 'market', 'profile']
+  const [dir, setDir] = useState<'next' | 'prev'>('next')
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
+  function go(t: Tab) {
+    const order: Tab[] = isStaff ? ['feed', 'chats', 'music', 'market', 'profile', 'admin'] : ['feed', 'chats', 'music', 'market', 'profile']
+    setDir(order.indexOf(t) >= order.indexOf(tab) ? 'next' : 'prev')
+    setTab(t)
+  }
+  function swipeStart(e: React.TouchEvent) {
+    const el = e.target as HTMLElement
+    const blocked =
+      (tab === 'chats' && chatOpen) ||
+      !!el.closest('input, textarea, select, canvas, [contenteditable], .modal, .overlay, .no-swipe, .design-grid, .look-grid, .qr-modal') ||
+      document.querySelector('.overlay, .modal') !== null
+    swipe.current = blocked ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+  }
+  function swipeEnd(e: React.TouchEvent) {
+    const s = swipe.current
+    swipe.current = null
+    if (!s) return
+    const dx = e.changedTouches[0].clientX - s.x
+    const dy = e.changedTouches[0].clientY - s.y
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.t > 600) return
+    const order: Tab[] = isStaff ? ['feed', 'chats', 'music', 'market', 'profile', 'admin'] : ['feed', 'chats', 'music', 'market', 'profile']
+    const next = order[order.indexOf(tab) + (dx < 0 ? 1 : -1)]
+    if (next) go(next)
+  }
+
+  const tabs: Tab[] = isStaff ? ['feed', 'chats', 'music', 'market', 'profile', 'admin'] : ['feed', 'chats', 'music', 'market', 'profile']
   const restricted = freeze ?? mute
 
   return (
     <div className={`shell${tab === 'chats' && chatOpen ? ' chat-open' : ''}`}>
       <nav className="rail glass" aria-label="Разделы">
         {tabs.map((t) => (
-          <button key={t} className={`rail-btn${tab === t ? ' on' : ''}`} onClick={() => setTab(t)} aria-current={tab === t}>
+          <button key={t} className={`rail-btn${tab === t ? ' on' : ''}`} onClick={() => go(t)} aria-current={tab === t}>
             <span className="rail-icon">
               {ICONS[t]}
               {t === 'chats' && unread > 0 && <span className="badge rail-badge">{unread > 99 ? '99+' : unread}</span>}
@@ -111,7 +175,8 @@ export function Shell() {
         ))}
       </nav>
 
-      <main className="shell-main">
+      <NavContext.Provider value={globalNav}>
+      <main className={`shell-main dir-${dir}`} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
         {restricted && (
           <div className="restrict-banner glass-strong">
             {freeze ? 'Аккаунт заморожен' : 'Вам запрещено писать'}
@@ -131,6 +196,9 @@ export function Shell() {
         <div className="tab-pane" hidden={tab !== 'chats'}>
           <MessengerPage onChatOpenChange={setChatOpen} onUnreadChange={setUnread} requestedChat={wantChat} onRequestedHandled={() => setWantChat(null)} />
         </div>
+        <div className="tab-pane" hidden={tab !== 'music'}>
+          <MusicTab />
+        </div>
         <div className="tab-pane" hidden={tab !== 'market'}>
           {tab === 'market' && <MarketTab />}
         </div>
@@ -142,7 +210,11 @@ export function Shell() {
             <AdminPanel />
           </div>
         )}
+        <MiniPlayer />
       </main>
+      {loginId && <ApproveLoginDialog id={loginId} onClose={closeLogin} />}
+      {viewUser && <UserProfileDialog userId={viewUser} onClose={closeUser} onOpenPost={(post) => globalNav.openPost(post.id)} />}
+      </NavContext.Provider>
       {joinCode && (
         <JoinChatDialog
           code={joinCode}

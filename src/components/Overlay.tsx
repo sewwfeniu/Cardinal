@@ -6,6 +6,8 @@ const stack: Array<() => void> = []
 interface Props {
   onClose: () => void
   children: ReactNode
+  /** «card»: сильное размытие фона, окно без рамки (карта по центру) */
+  variant?: 'card'
 }
 
 /**
@@ -14,7 +16,7 @@ interface Props {
  * (иначе выделение текста мышью, закончившееся за пределами окна, закрывало бы его).
  * Esc закрывает верхнее окно. Прокрутка страницы под окном блокируется.
  */
-export function Overlay({ onClose, children }: Props) {
+export function Overlay({ onClose, children, variant }: Props) {
   const downOnSelf = useRef(false)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -38,7 +40,7 @@ export function Overlay({ onClose, children }: Props) {
 
   return (
     <div
-      className="overlay"
+      className={variant === 'card' ? 'overlay card-overlay' : 'overlay'}
       role="presentation"
       onMouseDown={(e) => {
         downOnSelf.current = e.target === e.currentTarget

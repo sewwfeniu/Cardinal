@@ -1,3 +1,6 @@
+import { forgetPostTrack } from '../lib/postTracks'
+import type { Track } from '../lib/music'
+import { TrackPickerDialog } from './TrackPickerDialog'
 import { useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { errText } from '../lib/api'
@@ -23,6 +26,8 @@ export function PostComposer({ onCreated, repostOf, onCancelRepost }: Props) {
   const { profile } = useAuth()
   const [body, setBody] = useState('')
   const [nsfw, setNsfw] = useState(false)
+  const [track, setTrack] = useState<Track | null>(null)
+  const [picker, setPicker] = useState(false)
   const [files, setFiles] = useState<Pending[]>([])
   const [poll, setPoll] = useState<{ q: string; opts: string[]; multiple: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -80,6 +85,11 @@ export function PostComposer({ onCreated, repostOf, onCancelRepost }: Props) {
         _client_id: clientId.current,
       })
       if (e) throw e
+      if (track) {
+        const { error: te } = await supabase.rpc('post_attach_track', { _post: id, _track: track.id })
+        if (te) throw te
+        forgetPostTrack(Number(id))
+      }
       const { data } = await supabase.rpc('feed_posts', { _post: id })
       const row = (data as Record<string, unknown>[] | null)?.[0]
       if (row) onCreated(normalizePost(row))
@@ -87,6 +97,7 @@ export function PostComposer({ onCreated, repostOf, onCancelRepost }: Props) {
       setNsfw(false)
       setFiles([])
       setPoll(null)
+      setTrack(null)
       uploaded.current.clear()
       clientId.current = crypto.randomUUID()
       onCancelRepost?.()
@@ -160,6 +171,18 @@ export function PostComposer({ onCreated, repostOf, onCancelRepost }: Props) {
           </div>
         </div>
       )}
+      {track && (
+        <div className="row-between composer-track">
+          <span className="track-text">
+            <b>{track.title}</b>
+            <span className="muted small">{track.artist}</span>
+          </span>
+          <button className="link-btn" onClick={() => setTrack(null)}>
+            Убрать
+          </button>
+        </div>
+      )}
+      {picker && <TrackPickerDialog onClose={() => setPicker(false)} onPick={(t) => { setTrack(t); setPicker(false) }} />}
       {error && <p className="msg-error">{error}</p>}
       <div className="composer-bar">
         <div className="composer-tools">
@@ -167,6 +190,9 @@ export function PostComposer({ onCreated, repostOf, onCancelRepost }: Props) {
             <>
               <button className="icon-btn" title="Фото или видео" disabled={!!poll} onClick={() => fileInput.current?.click()}>
                 <Icon name="image" />
+              </button>
+              <button className="icon-btn" title="Музыка" onClick={() => (track ? setTrack(null) : setPicker(true))}>
+                <Icon name="music" />
               </button>
               <button className="icon-btn" title="Опрос" disabled={files.length > 0} onClick={() => setPoll(poll ? null : { q: '', opts: ['', ''], multiple: false })}>
                 <Icon name="poll" />

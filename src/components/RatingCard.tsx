@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { Overlay } from './Overlay'
+import { Icon } from './Icon'
 
 interface Rating {
   points: number
@@ -38,13 +40,6 @@ export function RatingCard({ userId, self }: { userId: string; self: boolean }) 
   const span = r.next_level_at === null ? 1 : r.next_level_at - r.level_from
   const pct = r.next_level_at === null ? 100 : Math.max(0, Math.min(100, ((r.points - r.level_from) / span) * 100))
 
-  if (!self) {
-    return (
-      <div className={`rating-chip${r.level < 0 ? ' neg' : ''}`} title={`Рейтинг: ${r.points}`}>
-        <span className="rating-lvl">{r.level}</span> {name}
-      </div>
-    )
-  }
   return (
     <div className="glass rating-card">
       <div className="row-between">
@@ -60,7 +55,7 @@ export function RatingCard({ userId, self }: { userId: string; self: boolean }) 
         <div style={{ width: `${pct}%` }} />
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        {r.next_level_at === null ? 'Максимальный уровень.' : `До следующего уровня: ${(r.next_level_at - r.points).toLocaleString('ru-RU')}.`} Комиссия маркета для вас: {feeForLevel(r.level)}%.
+        {r.next_level_at === null ? 'Максимальный уровень.' : `До следующего уровня: ${(r.next_level_at - r.points).toLocaleString('ru-RU')}.`} {self ? `Комиссия маркета для вас: ${feeForLevel(r.level)}%.` : `Комиссия маркета у этого пользователя: ${feeForLevel(r.level)}%.`}
       </p>
       <details className="rating-help">
         <summary>Как растёт рейтинг</summary>
@@ -74,5 +69,37 @@ export function RatingCard({ userId, self }: { userId: string; self: boolean }) 
         </ul>
       </details>
     </div>
+  )
+}
+
+/** Значок уровня рядом с именем: щит с цифрой. По нажатию открывается рейтинг */
+export function RatingBadge({ userId, self }: { userId: string; self: boolean }) {
+  const r = useRating(userId)
+  const [open, setOpen] = useState(false)
+  if (!r) return null
+  // чужим не показываем нулевой уровень, чтобы не загромождать имя; свой виден всегда
+  if (!self && r.level === 0) return null
+  return (
+    <>
+      <button type="button" className={`rating-badge${r.level < 0 ? ' neg' : ''}`} onClick={() => setOpen(true)} aria-label={`Рейтинг, уровень ${r.level}`} title={LEVEL_NAME[r.level]}>
+        <svg viewBox="0 0 24 24" width="20" height="22" aria-hidden>
+          <path d="M12 2.5 20 5.500v6.200c0 4.600-3.300 8.200-8 9.800-4.700-1.600-8-5.200-8-9.800V5.500z" />
+        </svg>
+        <span>{r.level}</span>
+      </button>
+      {open && (
+        <Overlay onClose={() => setOpen(false)}>
+          <div className="glass-strong modal" style={{ borderRadius: 'var(--radius-l)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <h2>Рейтинг</h2>
+              <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Закрыть">
+                <Icon name="close" />
+              </button>
+            </div>
+            <RatingCard userId={userId} self={self} />
+          </div>
+        </Overlay>
+      )}
+    </>
   )
 }

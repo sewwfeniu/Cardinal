@@ -1,3 +1,5 @@
+import { TrackCover } from '../components/TrackRow'
+import { deleteTrack, trackUrl, type Track } from '../lib/music'
 import { useCallback, useEffect, useState } from 'react'
 import { errText, PERMISSION_LABEL, REASON_LABEL, ROLE_LABEL } from '../lib/api'
 import { formatDateTime } from '../lib/format'
@@ -177,6 +179,16 @@ function ReportsSection() {
     else await load()
   }
 
+  async function deleteTrackFor(r: ReportRow) {
+    if (!window.confirm('Удалить трек из каталога у всех?')) return
+    try {
+      await deleteTrack({ id: r.target_id, cover_path: null })
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка')
+    }
+  }
+
   async function deleteContent(r: ReportRow) {
     const reason = window.prompt('Причина удаления (увидит автор):', REASON_LABEL[r.reason] ?? '')
     if (!reason || reason.trim().length < 3) return
@@ -206,7 +218,7 @@ function ReportsSection() {
             <span className="muted">{formatDateTime(r.created_at)}</span>
           </div>
           <div className="muted">
-            От @{r.reporter_username} на {({ user: 'пользователя', message: 'сообщение', post: 'публикацию', comment: 'комментарий' } as Record<string, string>)[r.target_type] ?? r.target_type}{' '}
+            От @{r.reporter_username} на {({ user: 'пользователя', message: 'сообщение', post: 'публикацию', comment: 'комментарий', track: 'трек' } as Record<string, string>)[r.target_type] ?? r.target_type}{' '}
             {r.target_username ? `@${r.target_username}` : ''}
           </div>
           {r.snapshot && <blockquote className="quote">{r.snapshot}</blockquote>}
@@ -235,6 +247,11 @@ function ReportsSection() {
               {(r.target_type === 'post' || r.target_type === 'comment') && can('delete_content') && (
                 <button className="btn btn-danger" onClick={() => void deleteContent(r)}>
                   Удалить {r.target_type === 'post' ? 'публикацию' : 'комментарий'}
+                </button>
+              )}
+              {r.target_type === 'track' && (
+                <button className="btn btn-danger" onClick={() => void deleteTrackFor(r)}>
+                  Удалить трек
                 </button>
               )}
               {r.target_user && (
@@ -577,6 +594,178 @@ interface TicketRow {
   body: string
 }
 
+interface InboxRow {
+  user_id: string
+  username: string
+  display_name: string
+  last_body: string
+  last_at: string
+  waiting: boolean
+}
+interface ThreadRow {
+  id: number
+  from_support: boolean
+  body: string
+  created_at: string
+}
+
+interface QueueTrack {
+  id: string
+  owner_username: string
+  owner_name: string
+  title: string
+  artist: string
+  description: string | null
+  cover_path: string | null
+  path: string
+  duration: number
+  lyrics: string | null
+  submitted_at: string
+}
+
+/** Заявки на выпуск треков: принять (сразу попадает в каталог и поиск) или отклонить с причиной */
+function MusicModeration() {
+  const [rows, setRows] = useState<QueueTrack[] | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc('admin_music_queue')
+    if (e) setError(errText(e))
+    else setRows((data ?? []) as QueueTrack[])
+  }, [])
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  async function decide(t: QueueTrack, approve: boolean) {
+    let reason: string | null = null
+    if (!approve) {
+      reason = window.prompt('Причина отказа (её увидит автор):')
+      if (reason === null) return
+      if (reason.trim().length < 3) return setError('Укажите причину отказа')
+    }
+    setBusy(t.id)
+    setError('')
+    const { error: e } = await supabase.rpc('admin_music_decide', { _id: t.id, _approve: approve, _reason: reason })
+    setBusy(null)
+    if (e) return setError(errText(e))
+    await load()
+  }
+
+  return (
+    <>
+      <h3 className="section-title">Музыка: заявки на выпуск{rows && rows.length > 0 ? ` (${rows.length})` : ''}</h3>
+      {error && <p className="msg-error">{error}</p>}
+      {rows?.length === 0 && <p className="muted">Заявок нет</p>}
+      {rows?.map((t) => (
+        <div key={t.id} className="mod-track">
+          <TrackCover track={{ id: t.id, cover_path: t.cover_path } as Track} size={56} />
+          <div className="track-text">
+            <b>{t.title}</b>
+            <span className="muted small">
+              {t.artist} · загрузил {t.owner_name} (@{t.owner_username})
+            </span>
+            {t.description && <span className="small">{t.description}</span>}
+            {t.lyrics && <details className="small"><summary>Текст песни</summary><pre className="lyrics">{t.lyrics}</pre></details>}
+          </div>
+          <audio controls preload="none" src={trackUrl(t.path)} />
+          <button className="btn btn-primary" disabled={busy === t.id} onClick={() => void decide(t, true)}>
+            Принять
+          </button>
+          <button className="btn" disabled={busy === t.id} onClick={() => void decide(t, false)}>
+            Отклонить
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function SupportChats() {
+  const [rows, setRows] = useState<InboxRow[] | null>(null)
+  const [open, setOpen] = useState<InboxRow | null>(null)
+  const [thread, setThread] = useState<ThreadRow[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const loadInbox = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc('support_inbox')
+    if (e) setError(errText(e))
+    else setRows((data ?? []) as InboxRow[])
+  }, [])
+  const loadThread = useCallback(async (u: InboxRow) => {
+    const { data, error: e } = await supabase.rpc('support_thread', { _user: u.user_id })
+    if (e) setError(errText(e))
+    else setThread(((data ?? []) as ThreadRow[]).slice().reverse())
+  }, [])
+
+  useEffect(() => {
+    void loadInbox()
+    const t = setInterval(() => void loadInbox(), 20_000)
+    return () => clearInterval(t)
+  }, [loadInbox])
+  useEffect(() => {
+    if (open) void loadThread(open)
+  }, [open, loadThread])
+
+  async function send() {
+    if (!open || !text.trim()) return
+    setBusy(true)
+    const { error: e } = await supabase.rpc('support_reply', { _user: open.user_id, _text: text })
+    setBusy(false)
+    if (e) return setError(errText(e))
+    setError('')
+    setText('')
+    await Promise.all([loadThread(open), loadInbox()])
+  }
+
+  return (
+    <>
+      <h3 className="section-title">Чаты с @support</h3>
+      {error && <p className="msg-error">{error}</p>}
+      {rows === null && !error && <p className="muted">Загрузка…</p>}
+      {rows?.length === 0 && <p className="muted">Обращений в чате пока нет</p>}
+      {!open &&
+        rows?.map((r) => (
+          <button key={r.user_id} className="admin-card glass" style={{ textAlign: 'left' }} onClick={() => setOpen(r)}>
+            <div className="ticket-head">
+              <b>
+                {r.display_name} <span className="muted">@{r.username}</span>
+              </b>
+              {r.waiting && <span className="role-chip">ждёт ответа</span>}
+            </div>
+            <div className="muted ellipsis">{r.last_body}</div>
+          </button>
+        ))}
+      {open && (
+        <div className="admin-card glass">
+          <div className="ticket-head">
+            <b>
+              {open.display_name} <span className="muted">@{open.username}</span>
+            </b>
+            <button className="btn btn-ghost" onClick={() => { setOpen(null); void loadInbox() }}>
+              К списку
+            </button>
+          </div>
+          <div className="support-thread">
+            {thread.map((m) => (
+              <div key={m.id} className={`support-msg${m.from_support ? ' ours' : ''}`}>
+                {m.body}
+                <span className="muted small"> {formatDateTime(m.created_at)}</span>
+              </div>
+            ))}
+          </div>
+          <textarea className="field" rows={2} placeholder="Ответ (уйдёт от имени @support)" value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn btn-primary" disabled={busy || !text.trim()} aria-busy={busy} onClick={() => void send()}>
+            Отправить
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
 function SupportSection() {
   const [rows, setRows] = useState<TicketRow[] | null>(null)
   const [error, setError] = useState('')
@@ -603,6 +792,9 @@ function SupportSection() {
 
   return (
     <>
+      <MusicModeration />
+      <SupportChats />
+      <h3 className="section-title">Обращения из форм (в том числе обжалование блокировок)</h3>
       {error && <p className="msg-error">{error}</p>}
       {rows === null && !error && <p className="muted">Загрузка…</p>}
       {rows?.length === 0 && <p className="muted">Открытых обращений нет</p>}

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { checkSchema, type SchemaState } from './lib/schema'
 import { useAuth } from './auth/AuthContext'
 import { configured } from './lib/supabase'
 import { useStatus } from './lib/status'
@@ -47,11 +49,20 @@ function hint(error: string): string {
 }
 
 function ProfileProblem({ error, onRetry, onSignOut }: { error: string; onRetry: () => void; onSignOut: () => void }) {
+  const [schema, setSchema] = useState<SchemaState | null>(null)
+  useEffect(() => {
+    let alive = true
+    void checkSchema().then((s) => alive && setSchema(s))
+    return () => {
+      alive = false
+    }
+  }, [error])
   return (
     <div className="auth-wrap">
       <div className="glass config-warn" role="alert">
         <h2 style={{ marginTop: 0 }}>Профиль не загрузился</h2>
-        <p>{hint(error)}</p>
+        <p>{schema && !schema.ok ? schema.note : hint(error)}</p>
+        {schema?.ok && <p className="muted small">База в порядке (версия схемы {schema.version}), ошибка во внешнем слое: попробуйте повторить.</p>}
         <p className="muted small" style={{ wordBreak: 'break-word' }}>{error}</p>
         <div className="modal-actions">
           <button className="btn" onClick={onSignOut}>
