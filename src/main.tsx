@@ -7,6 +7,14 @@ import { ToastProvider } from './lib/toast'
 import { App } from './App'
 import './styles/glass.css'
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/Cardinal/sw.js', { scope: '/Cardinal/' }).catch(() => {
+      // Offline caching is optional; authentication and realtime remain network-first.
+    })
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>

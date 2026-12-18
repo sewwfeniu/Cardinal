@@ -1,0 +1,14 @@
+{
+  "name": "Cardinal — мессенджер",
+  "short_name": "Cardinal",
+  "description": "Быстрый и безопасный мессенджер Cardinal",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "/Cardinal/",
+  "scope": "/Cardinal/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0c0f17",
+  "background_color": "#0c0f17",
+  "categories": ["social", "communication"]
+}
